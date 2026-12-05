@@ -564,7 +564,7 @@ private fun DeviceRow(d: DeviceInfo, vm: ControlViewModel) {
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             T(d.name, 14f, weight = FontWeight.Medium)
-            val routes = d.availableRoutes.joinToString(" · ") { r -> when (r) { RouteKind.LOCAL_UDP -> "WiFi"; RouteKind.BLE -> "BLE"; RouteKind.RELAY_UDP -> "Internet" } }
+            val routes = d.availableRoutes.joinToString(" · ") { r -> when (r) { RouteKind.LOCAL_UDP -> "WiFi"; RouteKind.BLE -> "BLE"; RouteKind.RELAY_UDP -> "Internet"; RouteKind.MQTT -> "VPS MQTT" } }
             T("${d.state.name.lowercase().replaceFirstChar { it.uppercase() }}${if (routes.isNotEmpty()) " · $routes" else ""}${d.lastError?.let { " · $it" } ?: ""}", 11.5f, C.Muted)
         }
         if (d.state == LinkState.ONLINE) PillButton("Disconnect", 96.dp, { vm.disconnect(d.id) })
