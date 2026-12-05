@@ -1,7 +1,7 @@
 package app.espcontrol.core
 
 /** Routes in priority order: direct local UDP first, then BLE, then the internet relay. */
-enum class RouteKind { LOCAL_UDP, BLE, RELAY_UDP }
+enum class RouteKind { LOCAL_UDP, BLE, RELAY_UDP, MQTT }
 
 enum class LinkState { OFFLINE, CONNECTING, ONLINE, UNAUTHORIZED }
 
