@@ -775,6 +775,8 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
     var cloudDeviceId by remember { mutableStateOf(cloudInitial.deviceId) }
     var cloudOwnerKey by remember { mutableStateOf(cloudInitial.ownerKey) }
     var cloudCa by remember { mutableStateOf(cloudInitial.caCertificate) }
+    var wifiSsid by remember { mutableStateOf("") }
+    var wifiPassword by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf("ESP32") }
     var candidates by remember { mutableStateOf(listOf(
         FirmwareCandidate("1","RGB","18","64","RGB Strip"),
@@ -798,6 +800,8 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             T("Leave VPS hostname empty to generate without cloud credentials. When configured, use the same values as Connection configuration.",10.5f,C.Muted)
             ConfigInput("VPS hostname", cloudHost) { cloudHost = it; generated = "" }
             ConfigInput("MQTT TLS port", cloudPort) { cloudPort = it; generated = "" }
+            ConfigInput("ESP32 Wi-Fi SSID", wifiSsid) { wifiSsid = it; generated = "" }
+            ConfigInput("ESP32 Wi-Fi password", wifiPassword) { wifiPassword = it; generated = "" }
             ConfigInput("User ID", cloudUserId) { cloudUserId = it; generated = "" }
             ConfigInput("Device ID", cloudDeviceId) { cloudDeviceId = it; generated = "" }
             ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it; generated = "" }
@@ -808,7 +812,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
                 ))
                 error = if (ok) "" else "Complete all VPS fields and provide a PEM CA certificate."
             })
-            T("The current generator embeds these VPS values only. MQTT networking, SoftAP provisioning and cloud mode switching are not yet implemented in this firmware template.",10.5f,C.Warn)
+            T("Cloud mode uses Wi-Fi station + TLS MQTT only; BLE mode is used when VPS hostname is blank. Install PubSubClient along with NimBLE-Arduino 2.x and Adafruit NeoPixel.",10.5f,C.Warn)
             T("Preset effects included in this firmware",11.5f,C.Muted,FontWeight.SemiBold)
             listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase").forEach { (id, name) ->
                 PillButton(if (id in enabledEffects) "✓ $name" else "＋ $name", 138.dp, {
@@ -832,7 +836,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
                 PillButton("Generate code",150.dp,{
                     val result=runCatching { FirmwareCodeGenerator.generate(
                         deviceName, candidates, enabledEffects,
-                        FirmwareCloudConfig(cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa)
+                        FirmwareCloudConfig(cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa, wifiSsid, wifiPassword)
                     ) }
                     generated=result.getOrNull().orEmpty()
                     error=result.exceptionOrNull()?.message.orEmpty()
