@@ -376,8 +376,8 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             c.ownerKey.isBlank() && c.caCertificate.isBlank()
         val port = c.port.toIntOrNull() ?: return false
         if (port !in 1..65535) return false
-        if (!allBlank && (c.host.isBlank() || c.userId.isBlank() || c.deviceId.isBlank() ||
-            c.ownerKey.isBlank() || !c.caCertificate.contains("BEGIN CERTIFICATE"))) return false
+        if (!allBlank && (c.userId.isBlank() || c.deviceId.isBlank() || c.ownerKey.isBlank() ||
+            (c.host.isNotBlank() && !c.caCertificate.contains("BEGIN CERTIFICATE")))) return false
         cloudPrefs.edit()
             .putString("cloud_host", c.host.trim())
             .putString("cloud_port", port.toString())
