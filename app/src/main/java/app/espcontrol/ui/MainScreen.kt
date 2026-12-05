@@ -802,6 +802,12 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             ConfigInput("Device ID", cloudDeviceId) { cloudDeviceId = it; generated = "" }
             ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it; generated = "" }
             ConfigTextArea("TLS Root CA certificate (PEM)", cloudCa, 100.dp) { cloudCa = it; generated = "" }
+            PillButton("Save VPS settings to app", 210.dp, {
+                val ok = vm.saveCloudConfig(ControlViewModel.CloudConfig(
+                    cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa
+                ))
+                error = if (ok) "" else "Complete all VPS fields and provide a PEM CA certificate."
+            })
             T("The current generator embeds these VPS values only. MQTT networking, SoftAP provisioning and cloud mode switching are not yet implemented in this firmware template.",10.5f,C.Warn)
             T("Preset effects included in this firmware",11.5f,C.Muted,FontWeight.SemiBold)
             listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase").forEach { (id, name) ->
