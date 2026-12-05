@@ -60,7 +60,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         started=true
         scope.launch {
             launch { ble.incoming.collect { onRx(it) } }
-            launch { mqtt.incoming.collect { onRx(Rx(it.route,it.bytes,"mqtt:"+it.source)) } }
+            launch { mqtt.incoming.collect { onRx(Rx(it.route,it.bytes,"mqtt:"+it.source.lowercase())) } }
             launch { mqtt.connected.collect { online ->
                 lock.withLock {
                     val deviceId=prefs.getString("cloud_device_id","").orEmpty().trim()
