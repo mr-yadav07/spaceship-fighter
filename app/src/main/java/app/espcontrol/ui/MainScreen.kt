@@ -614,8 +614,8 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             ConfigInput("ESP device listen port", udpDevicePort) { udpDevicePort = it }
             T("VPS / Cloud MQTT", 13f, C.Orange, weight = FontWeight.SemiBold)
             T("Use the same broker credentials configured in the ESP32 firmware generator. TLS is required; broker port defaults to 8883.", 11.5f, C.Muted)
-            ConfigInput("VPS hostname", cloudHost) { cloudHost = it }
-            ConfigInput("MQTT TLS port", cloudPort) { cloudPort = it }
+            ConfigInput("VPS hostname (optional)", cloudHost) { cloudHost = it }
+            ConfigInput("VPS MQTT TLS port", cloudPort) { cloudPort = it }
             ConfigInput("User ID", cloudUserId) { cloudUserId = it }
             ConfigInput("Device ID", cloudDeviceId) { cloudDeviceId = it }
             ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it }
@@ -806,7 +806,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             ConfigInput("Device ID", cloudDeviceId) { cloudDeviceId = it; generated = "" }
             ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it; generated = "" }
             ConfigTextArea("TLS Root CA certificate (PEM)", cloudCa, 100.dp) { cloudCa = it; generated = "" }
-            PillButton("Save VPS settings to app", 210.dp, {
+            PillButton("Save MQTT credentials to app", 210.dp, {
                 val ok = vm.saveCloudConfig(ControlViewModel.CloudConfig(
                     cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa
                 ))
