@@ -30,7 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** BLE-only device hub. No ESPCTL handshake, encryption session, UDP or relay routing. */
+/** Device hub routes unchanged Protocol v2 frames over BLE or TLS MQTT. */
 class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore, private val store: DeviceStore) {
     private val appCtx = ctx.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -209,11 +209,15 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             val l=links[id.lowercase()] ?: return@withLock
             if(l.state==LinkState.ONLINE || l.state==LinkState.CONNECTING) return@withLock
             l.state=LinkState.CONNECTING; l.caps=null; l.rgb.clear(); l.switches.clear(); l.lastError=null; publish()
-            ble.connect(l.address)
+            if(l.mqttRoute) mqtt.reconnect() else ble.connect(l.address)
         }
     } }
     fun disconnect(id:String) { scope.launch {
-        lock.withLock { links[id.lowercase()]?.let { it.state=LinkState.OFFLINE; it.caps=null; it.rgb.clear(); it.switches.clear(); if(!it.mqttRoute) ble.disconnect(it.address); publish() } }
+        lock.withLock { links[id.lowercase()]?.let {
+            it.state=LinkState.OFFLINE; it.caps=null; it.rgb.clear(); it.switches.clear()
+            if(it.mqttRoute) mqtt.stop() else ble.disconnect(it.address)
+            publish()
+        } }
     } }
     fun forget(id:String) { scope.launch {
         lock.withLock { links.remove(id.lowercase())?.let { if(!it.mqttRoute) ble.disconnect(it.address) }; persist(); publish() }
