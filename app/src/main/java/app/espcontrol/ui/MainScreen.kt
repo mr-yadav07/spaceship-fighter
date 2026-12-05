@@ -200,17 +200,6 @@ fun MainScreen(vm: ControlViewModel) {
             }
         }
 
-        if (panel != Panel.NONE) {
-            Box(Modifier.offset(18.dp, 92.dp)) {
-                BackBtn(onClick = {
-                    panel = Panel.NONE
-                    if (panelOriginInfo) infoOpen = true
-                    panelOriginInfo = false
-                    settingsSheet = Sheet.NONE
-                    menuSheet = Sheet.NONE
-                })
-            }
-        }
 
         SideColumn(
             panel,
@@ -228,6 +217,27 @@ fun MainScreen(vm: ControlViewModel) {
                 else { sheet = Sheet.NONE; panel = Panel.MENU }
             },
         )
+        if (panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                Box(Modifier.padding(end = 24.dp, bottom = 26.dp)) {
+                    BackBtn(onClick = {
+                        when {
+                            sheet != Sheet.NONE -> closeSheet()
+                            panel != Panel.NONE -> {
+                                panel = Panel.NONE
+                                if (panelOriginInfo) infoOpen = true
+                                panelOriginInfo = false
+                                settingsSheet = Sheet.NONE
+                                menuSheet = Sheet.NONE
+                            }
+                            infoOpen -> {
+                                if (infoTopic.isNotEmpty()) infoTopic = "" else infoOpen = false
+                            }
+                        }
+                    })
+                }
+            }
+        }
         }
     }
 }
@@ -328,7 +338,6 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
                 }
             }
             Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BackBtn(onBack) }
         }
     }
 }
@@ -394,7 +403,6 @@ private fun InfoDetailPlaceholder(onClose: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             T("Tap a row in Information for its description and quick actions.", 13f, C.Muted)
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BackBtn(onClose) }
         }
     }
 }
@@ -421,7 +429,6 @@ private fun MenuPanel(onClose: () -> Unit, onOpen: (Sheet) -> Unit) {
                     T(label, 13f)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BackBtn(onClose) }
         }
     }
 }
@@ -489,7 +496,6 @@ private fun UiStyleSheet(selected: Int, onSelect: (Int) -> Unit, onClose: () -> 
                     T(entry.second, 12f, C.Muted)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BackBtn(onClose) }
         }
     }
 }
@@ -518,7 +524,6 @@ private fun ThemeSheet(selected: String, onSelect: (String) -> Unit, onClose: ()
                     Box(Modifier.size(26.dp).clip(CircleShape).background(swatch).border(1.dp, C.Muted, CircleShape))
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BackBtn(onClose) }
         }
     }
 }
@@ -559,7 +564,6 @@ private fun SwitchConfigSheet(
                 PillButton("Selected ON", 120.dp, onSelectedOn, primary = true)
                 PillButton("Selected OFF", 120.dp, onSelectedOff)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BackBtn(onClose) }
         }
     }
 }
@@ -581,7 +585,6 @@ private fun ScanPanel(s: UiState, vm: ControlViewModel, onClose: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 PillButton("Rescan", 90.dp, { vm.rescan() })
-                BackBtn(onClose)
             }
         }
     }
@@ -661,7 +664,6 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
                     ))
                     error = if (bleOk && cloudOk) "" else "For local MQTT, enter User ID, Device ID and Owner Key. For VPS, also enter hostname and PEM CA certificate."
                 }, primary = true)
-                BackBtn(onClose)
             }
         }
     }
@@ -718,7 +720,6 @@ private fun SecuritySheet(vm: ControlViewModel, onClose: () -> Unit) {
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 PillButton("Save", 90.dp, { vm.changeOwnerKey(key) }, primary = true)
-                BackBtn(onClose)
             }
         }
     }
@@ -752,7 +753,6 @@ private fun ScrollSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) {
             }
             HSlider(s.sens[s.mode] ?: 0, 100, C.Accent, { vm.setSens(it) }, Modifier.fillMaxWidth())
             T("0% = turns exactly as much as you scroll. 100% = even a small scroll turns a lot.", 11.5f, C.Muted)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BackBtn(onClose) }
         }
     }
 }
@@ -788,7 +788,6 @@ private fun EffectsSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) 
                     T("No effect catalogue received yet. Connect a device running firmware that advertises its effects in CAPS.", 12f, C.Muted)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BackBtn(onClose) }
         }
     }
 }
@@ -891,7 +890,6 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
                 }
             }
             T("Device candidates and effect catalogue are sent by the firmware through BLE CAPS. The app lists only candidates belonging to currently connected devices.",10.5f,C.Warn)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){BackBtn(onClose)}
         }
     }
 }
@@ -949,7 +947,6 @@ private fun DevicesSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) 
                 }
                 if (s.devices.none { it.paired }) item { T("No paired devices yet. Open Scan to add one.", 13f, C.Muted) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BackBtn(onClose) }
         }
     }
 }
