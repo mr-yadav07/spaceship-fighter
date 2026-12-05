@@ -13,6 +13,7 @@ import app.espcontrol.protocol.ProtocolV2
 import app.espcontrol.security.OwnerKeyStore
 import app.espcontrol.transport.BleTransport
 import app.espcontrol.transport.Rx
+import app.espcontrol.transport.MqttTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +36,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs = appCtx.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
     private val ble = BleTransport(appCtx)
+    private val mqtt = MqttTransport(appCtx)
     private val links = linkedMapOf<String, Link>()
     private val byAddress = hashMapOf<String,String>()
     private val lock = Mutex()
@@ -50,7 +52,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         val id:String, val address:String, var name:String, var state:LinkState=LinkState.OFFLINE,
         var paired:Boolean=false, var caps:Capabilities?=null, val rgb:HashMap<Int,RgbState> = hashMapOf(),
         val switches:HashMap<Int,Boolean> = hashMapOf(), var lastError:String?=null,
-        val pending:HashMap<String,ByteArray> = hashMapOf(), var sendJob:Job? = null
+        val pending:HashMap<String,ByteArray> = hashMapOf(), var sendJob:Job? = null, var mqttRoute:Boolean=false
     )
 
     fun start() {
@@ -58,6 +60,24 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         started=true
         scope.launch {
             launch { ble.incoming.collect { onRx(it) } }
+            launch { mqtt.incoming.collect { onRx(Rx(it.route,it.bytes,"mqtt:"+it.source)) } }
+            launch { mqtt.connected.collect { online ->
+                lock.withLock {
+                    val deviceId=prefs.getString("cloud_device_id","").orEmpty().trim()
+                    if (deviceId.isNotBlank()) {
+                        val id=deviceId.lowercase()
+                        val source="mqtt:"+id
+                        val l=links[id] ?: Link(id,source,deviceId).also { it.mqttRoute=true; links[id]=it }
+                        l.mqttRoute=true
+                        l.name=deviceId
+                        byAddress[source]=id
+                        l.state=if(online) LinkState.CONNECTING else LinkState.OFFLINE
+                        if(!online) { l.caps=null; l.rgb.clear(); l.switches.clear() }
+                        publish()
+                        if(online) { send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST) }
+                    }
+                }
+            } }
             launch { ble.adverts.collect { onAdvert(it) } }
             launch { ble.errors.collect { (address, message) ->
                 lock.withLock {
@@ -83,6 +103,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
                 }
             } }
             ble.start(this)
+            mqtt.start(this)
         }
     }
 
@@ -127,8 +148,8 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     private fun publish() {
         devicesFlow.value=links.values.map { l ->
             DeviceInfo(l.id,l.name,0,false,l.paired,l.state,
-                if(l.address.isNotBlank()) setOf(RouteKind.BLE) else emptySet(),
-                if(l.state==LinkState.ONLINE) RouteKind.BLE else null,l.caps,
+                if(l.mqttRoute) setOf(RouteKind.MQTT) else if(l.address.isNotBlank()) setOf(RouteKind.BLE) else emptySet(),
+                if(l.state==LinkState.ONLINE) if(l.mqttRoute) RouteKind.MQTT else RouteKind.BLE else null,l.caps,
                 HashMap(l.rgb),HashMap(l.switches),l.lastError)
         }.sortedWith(compareByDescending<DeviceInfo>{it.paired}.thenBy{it.name})
     }
@@ -136,8 +157,10 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     private fun persist() { store.save(links.values.filter{it.paired}.map{PairedDevice(it.id,it.name,0)}) }
 
     private suspend fun send(l:Link,type:Int,payload:ByteArray=byteArrayOf()):Boolean {
+        val packet=ProtocolV2.encode(type,payload)
+        if(l.mqttRoute) return mqtt.send(packet)
         if(!ble.isReady(l.address)) return false
-        return ble.send(l.address,ProtocolV2.encode(type,payload))
+        return ble.send(l.address,packet)
     }
 
     /** One serialized writer per device. Pending keys are latest-value-wins. */
@@ -190,13 +213,14 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         }
     } }
     fun disconnect(id:String) { scope.launch {
-        lock.withLock { links[id.lowercase()]?.let { it.state=LinkState.OFFLINE; it.caps=null; it.rgb.clear(); it.switches.clear(); ble.disconnect(it.address); publish() } }
+        lock.withLock { links[id.lowercase()]?.let { it.state=LinkState.OFFLINE; it.caps=null; it.rgb.clear(); it.switches.clear(); if(!it.mqttRoute) ble.disconnect(it.address); publish() } }
     } }
     fun forget(id:String) { scope.launch {
-        lock.withLock { links.remove(id.lowercase())?.let { ble.disconnect(it.address) }; persist(); publish() }
+        lock.withLock { links.remove(id.lowercase())?.let { if(!it.mqttRoute) ble.disconnect(it.address) }; persist(); publish() }
     } }
     fun rescan() { ble.ensureScanning() }
     fun onPermissionsChanged() { ble.ensureScanning() }
+    fun reconnectCloud() { mqtt.reconnect() }
 
     fun setRgb(id:String,out:Int,r:Int,g:Int,b:Int) { setRgbs(id, listOf(ProtocolV2.RgbCommand(out,r.coerceIn(0,255),g.coerceIn(0,255),b.coerceIn(0,255),255,true))) }
     fun setRgbs(id:String, values:List<ProtocolV2.RgbCommand>) {
