@@ -386,7 +386,7 @@ private fun SideBtn(active: Boolean, onClick: () -> Unit, content: @Composable (
 private fun InfoDetailPlaceholder(onClose: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(40.dp, 150.dp).width(310.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(24.dp))
                 .padding(16.dp),
         ) {
@@ -469,7 +469,7 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
 private fun UiStyleSheet(selected: Int, onSelect: (Int) -> Unit, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(56.dp, 236.dp).width(286.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp)).background(Color(0xE612141C))
                 .border(1.dp, C.Line, RoundedCornerShape(24.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
