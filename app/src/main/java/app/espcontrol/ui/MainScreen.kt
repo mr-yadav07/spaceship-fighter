@@ -631,7 +631,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
                     val cloudOk = vm.saveCloudConfig(ControlViewModel.CloudConfig(
                         cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa
                     ))
-                    error = if (bleOk && cloudOk) "" else "Check BLE UUIDs/ports and complete VPS fields with a PEM CA certificate."
+                    error = if (bleOk && cloudOk) "" else "For local MQTT, enter User ID, Device ID and Owner Key. For VPS, also enter hostname and PEM CA certificate."
                 }, primary = true)
                 BackBtn(onClose)
             }
@@ -796,8 +796,8 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             T("Firmware generator",17f,weight=FontWeight.SemiBold)
             T("Create candidates one by one. Choose RGB or Switch, assign its GPIO, and set LED count for RGB candidates.",11.5f,C.Muted)
             ConfigInput("ESP32 display name",deviceName){deviceName=it; generated=""}
-            T("VPS / Cloud MQTT configuration",12f,C.Orange,FontWeight.SemiBold)
-            T("Leave VPS hostname empty to generate without cloud credentials. When configured, use the same values as Connection configuration.",10.5f,C.Muted)
+            T("Local Wi-Fi / VPS MQTT configuration",12f,C.Orange,FontWeight.SemiBold)
+            T("Enter Wi-Fi credentials for hotspot mode. Leave VPS hostname empty for local-only MQTT; add VPS details to enable cloud fallback.",10.5f,C.Muted)
             ConfigInput("VPS hostname", cloudHost) { cloudHost = it; generated = "" }
             ConfigInput("MQTT TLS port", cloudPort) { cloudPort = it; generated = "" }
             ConfigInput("ESP32 Wi-Fi SSID", wifiSsid) { wifiSsid = it; generated = "" }
@@ -812,7 +812,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
                 ))
                 error = if (ok) "" else "Complete all VPS fields and provide a PEM CA certificate."
             })
-            T("Cloud mode uses Wi-Fi station + TLS MQTT only; BLE mode is used when VPS hostname is blank. Install PubSubClient along with NimBLE-Arduino 2.x and Adafruit NeoPixel.",10.5f,C.Warn)
+            T("ESP32 tries phone hotspot MQTT at gateway IP:1883 for 6 seconds, then uses VPS TLS MQTT if configured. With no Wi-Fi credentials it uses BLE. Install PubSubClient, NimBLE-Arduino 2.x and Adafruit NeoPixel.",10.5f,C.Warn)
             T("Preset effects included in this firmware",11.5f,C.Muted,FontWeight.SemiBold)
             listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase").forEach { (id, name) ->
                 PillButton(if (id in enabledEffects) "✓ $name" else "＋ $name", 138.dp, {
