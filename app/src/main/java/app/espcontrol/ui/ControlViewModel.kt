@@ -52,6 +52,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     private val hub = espApp.hub
     val scanStatus = hub.scanStatus
     private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
+    private val cloudPrefs = app.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
 
     private data class Local(
         val selRgb: Set<String> = emptySet(), val selSw: Set<String> = emptySet(),
@@ -363,12 +364,12 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         val deviceId: String = "", val ownerKey: String = "", val caCertificate: String = "",
     )
     fun cloudConfig(): CloudConfig = CloudConfig(
-        prefs.getString("cloud_host", "").orEmpty(),
-        prefs.getString("cloud_port", "8883").orEmpty(),
-        prefs.getString("cloud_user_id", "").orEmpty(),
-        prefs.getString("cloud_device_id", "").orEmpty(),
-        prefs.getString("cloud_owner_key", "").orEmpty(),
-        prefs.getString("cloud_ca_certificate", "").orEmpty(),
+        cloudPrefs.getString("cloud_host", "").orEmpty(),
+        cloudPrefs.getString("cloud_port", "8883").orEmpty(),
+        cloudPrefs.getString("cloud_user_id", "").orEmpty(),
+        cloudPrefs.getString("cloud_device_id", "").orEmpty(),
+        cloudPrefs.getString("cloud_owner_key", "").orEmpty(),
+        cloudPrefs.getString("cloud_ca_certificate", "").orEmpty(),
     )
     fun saveCloudConfig(c: CloudConfig): Boolean {
         val allBlank = c.host.isBlank() && c.userId.isBlank() && c.deviceId.isBlank() &&
@@ -377,7 +378,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         if (port !in 1..65535) return false
         if (!allBlank && (c.host.isBlank() || c.userId.isBlank() || c.deviceId.isBlank() ||
             c.ownerKey.isBlank() || !c.caCertificate.contains("BEGIN CERTIFICATE"))) return false
-        prefs.edit()
+        cloudPrefs.edit()
             .putString("cloud_host", c.host.trim())
             .putString("cloud_port", port.toString())
             .putString("cloud_user_id", c.userId.trim())
@@ -386,6 +387,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             .putString("cloud_ca_certificate", c.caCertificate.trim())
             .apply()
         msg(if (allBlank) "Cloud broker configuration cleared" else "Cloud broker configuration saved")
+        hub.reconnectCloud()
         return true
     }
 
