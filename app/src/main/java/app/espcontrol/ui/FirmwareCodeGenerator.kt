@@ -306,8 +306,9 @@ static void serviceMqtt() {
     if (mqttClient && mqttClient->connected()) mqttClient->disconnect();
     return;
   }
-  if (!cloudFallbackActive && mqttClient) mqttClient->setServer(WiFi.gatewayIP(),1883);
   uint32_t now=millis();
+  if (localStartedAt==0) localStartedAt=now;
+  if (!cloudFallbackActive && mqttClient) mqttClient->setServer(WiFi.gatewayIP(),1883);
   if (!cloudFallbackActive && LOCAL_CONFIGURED && (!mqttClient || !mqttClient->connected()) && (uint32_t)(now-localStartedAt)>=6000 && CLOUD_CONFIGURED) {
     cloudFallbackActive=true;
     mqttClient=&mqttCloudClient;
