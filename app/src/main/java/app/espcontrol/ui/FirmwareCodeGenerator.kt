@@ -8,10 +8,24 @@ data class FirmwareCandidate(
     val name: String = "",
 )
 
+data class FirmwareCloudConfig(
+    val host: String = "",
+    val port: String = "8883",
+    val userId: String = "",
+    val deviceId: String = "",
+    val ownerKey: String = "",
+    val caCertificate: String = "",
+)
+
 object FirmwareCodeGenerator {
     private val presetEffects = listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase")
 
-    fun generate(deviceName: String, candidates: List<FirmwareCandidate>, enabledEffects: Set<Int> = presetEffects.map { it.first }.toSet()): String {
+    fun generate(
+        deviceName: String,
+        candidates: List<FirmwareCandidate>,
+        enabledEffects: Set<Int> = presetEffects.map { it.first }.toSet(),
+        cloud: FirmwareCloudConfig = FirmwareCloudConfig(),
+    ): String {
         val valid = candidates.isNotEmpty() && candidates.size <= 12 &&
             candidates.map { it.gpio.toIntOrNull() }.distinct().size == candidates.size &&
             candidates.all {
@@ -32,9 +46,24 @@ object FirmwareCodeGenerator {
             else "  {SWITCH_KIND, $id, $pin, 0, \"$name\"}"
         }
         val selectedEffects = presetEffects.filter { it.first in enabledEffects }
-        val effectRows = selectedEffects.joinToString(",\n") { (id, name) -> "  {$id, \"$name\"}" }.ifBlank { "  {0,\"\"}" }
+        val effectRows = selectedEffects.joinToString(",\\n") { (id, name) -> "  {$id, \"$name\"}" }.ifBlank { "  {0,\"\"}" }
+        val cloudPort = cloud.port.toIntOrNull()
+        require(cloud.host.isBlank() || (cloudPort != null && cloudPort in 1..65535)) { "MQTT TLS port must be 1–65535." }
+        val cloudEnabled = cloud.host.isNotBlank()
+        if (cloudEnabled) require(cloud.userId.isNotBlank() && cloud.deviceId.isNotBlank() &&
+            cloud.ownerKey.isNotBlank() && cloud.caCertificate.contains("BEGIN CERTIFICATE")) {
+            "For cloud mode, enter User ID, Device ID, Owner Key and a PEM CA certificate."
+        }
+        fun cpp(value: String): String = value.replace("\\\\", "\\\\\\\\").replace("\"", "\\\\"").replace("\\n", "\\\\n").replace("\\r", "")
         return SOURCE.replace("@DEVICE@", safeName).replace("@CANDIDATES@", rows)
             .replace("@EFFECTS@", effectRows).replace("@EFFECT_COUNT@", selectedEffects.size.toString())
+            .replace("@CLOUD_ENABLED@", if (cloudEnabled) "true" else "false")
+            .replace("@MQTT_HOST@", cpp(cloud.host.trim()))
+            .replace("@MQTT_PORT@", if (cloudEnabled) cloudPort.toString() else "8883")
+            .replace("@MQTT_USER_ID@", cpp(cloud.userId.trim()))
+            .replace("@MQTT_DEVICE_ID@", cpp(cloud.deviceId.trim()))
+            .replace("@MQTT_OWNER_KEY@", cpp(cloud.ownerKey.trim()))
+            .replace("@MQTT_CA@", cloud.caCertificate.trim())
     }
 
     private val SOURCE = """
@@ -52,6 +81,17 @@ static const char DEVICE_NAME[] = "@DEVICE@";
 static constexpr char SERVICE_UUID[] = "a6c60001-6b9f-4d8e-a251-5bd248e8c101";
 static constexpr char COMMAND_UUID[] = "a6c60002-6b9f-4d8e-a251-5bd248e8c101";
 static constexpr char EVENTS_UUID[] = "a6c60003-6b9f-4d8e-a251-5bd248e8c101";
+
+// VPS MQTT configuration emitted by the generator.
+// This BLE firmware template stores settings only; MQTT runtime is not implemented yet.
+static constexpr bool CLOUD_CONFIGURED = @CLOUD_ENABLED@;
+static const char MQTT_HOST[] = "@MQTT_HOST@";
+static constexpr uint16_t MQTT_PORT = @MQTT_PORT@;
+static const char MQTT_USER_ID[] = "@MQTT_USER_ID@";
+static const char MQTT_DEVICE_ID[] = "@MQTT_DEVICE_ID@";
+static const char MQTT_OWNER_KEY[] = "@MQTT_OWNER_KEY@";
+static const char MQTT_ROOT_CA[] = R"PEM(@MQTT_CA@)PEM";
+
 static constexpr uint8_t MAGIC0 = 0xEC, MAGIC1 = 0x53, VERSION = 2;
 
 enum : uint8_t {
