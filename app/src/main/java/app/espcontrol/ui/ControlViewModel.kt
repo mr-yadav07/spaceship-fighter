@@ -358,6 +358,34 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     fun forget(id: String) = hub.forget(id)
     fun rescan() { hub.rescan(); msg("Searching for devices…") }
 
+    data class CloudConfig(
+        val host: String = "", val port: String = "8883", val userId: String = "",
+        val deviceId: String = "", val ownerKey: String = "", val caCertificate: String = "",
+    )
+    fun cloudConfig(): CloudConfig = CloudConfig(
+        prefs.getString("cloud_host", "").orEmpty(),
+        prefs.getString("cloud_port", "8883").orEmpty(),
+        prefs.getString("cloud_user_id", "").orEmpty(),
+        prefs.getString("cloud_device_id", "").orEmpty(),
+        prefs.getString("cloud_owner_key", "").orEmpty(),
+        prefs.getString("cloud_ca_certificate", "").orEmpty(),
+    )
+    fun saveCloudConfig(c: CloudConfig): Boolean {
+        val port = c.port.toIntOrNull() ?: return false
+        if (port !in 1..65535 || c.host.isBlank() || c.userId.isBlank() ||
+            c.deviceId.isBlank() || c.ownerKey.isBlank() || c.caCertificate.isBlank()) return false
+        prefs.edit()
+            .putString("cloud_host", c.host.trim())
+            .putString("cloud_port", port.toString())
+            .putString("cloud_user_id", c.userId.trim())
+            .putString("cloud_device_id", c.deviceId.trim())
+            .putString("cloud_owner_key", c.ownerKey.trim())
+            .putString("cloud_ca_certificate", c.caCertificate.trim())
+            .apply()
+        msg("Cloud broker configuration saved")
+        return true
+    }
+
     fun ownerKey(): String = espApp.keys.get()
     fun transportConfig(): Map<String, String> = hub.transportConfig()
     fun saveTransportConfig(c: Map<String, String>): Boolean {
