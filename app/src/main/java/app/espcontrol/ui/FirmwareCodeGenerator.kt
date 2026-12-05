@@ -53,7 +53,7 @@ object FirmwareCodeGenerator {
         require(cloud.host.isBlank() || (cloudPort != null && cloudPort in 1..65535)) { "MQTT TLS port must be 1–65535." }
         val cloudEnabled = cloud.host.isNotBlank()
         val localEnabled = cloud.wifiSsid.isNotBlank()
-        if (cloudEnabled || localEnabled) require(cloud.userId.isNotBlank() && cloud.deviceId.isNotBlank() &&
+        if (cloudEnabled || localEnabled) require(cloud.userId.isNotBlank() && cloud.deviceId.matches(Regex("[A-Za-z0-9_-]{1,64}")) &&
             cloud.ownerKey.isNotBlank() && cloud.wifiSsid.isNotBlank() &&
             (!cloudEnabled || cloud.caCertificate.contains("BEGIN CERTIFICATE"))) {
             "For local mode, enter Wi-Fi SSID, User ID, Device ID and Owner Key. VPS fallback also needs hostname and PEM CA certificate."
@@ -447,7 +447,7 @@ void setup() {
     mqttCloudClient.setSocketTimeout(2);
     WiFi.mode(WIFI_STA);
     WiFi.begin(WIFI_SSID,WIFI_PASSWORD);
-    localStartedAt=millis();
+    localStartedAt=0;
   } else {
     char advName[18];
     snprintf(advName,sizeof(advName),"ESPC-%012llX",(unsigned long long)(ESP.getEfuseMac()&0xFFFFFFFFFFFFULL));
