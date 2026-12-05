@@ -306,6 +306,7 @@ static void serviceMqtt() {
     if (mqttClient && mqttClient->connected()) mqttClient->disconnect();
     return;
   }
+  if (!cloudFallbackActive && mqttClient) mqttClient->setServer(WiFi.gatewayIP(),1883);
   uint32_t now=millis();
   if (!cloudFallbackActive && LOCAL_CONFIGURED && (uint32_t)(now-localStartedAt)>=6000 && CLOUD_CONFIGURED) {
     cloudFallbackActive=true;
@@ -438,7 +439,6 @@ void setup() {
     snprintf(MQTT_UP_TOPIC,sizeof(MQTT_UP_TOPIC),"espcontrol/v2/%s/up",MQTT_DEVICE_ID);
     snprintf(MQTT_DOWN_TOPIC,sizeof(MQTT_DOWN_TOPIC),"espcontrol/v2/%s/down",MQTT_DEVICE_ID);
     mqttClient=&mqttLocalClient;
-    mqttClient->setServer(WiFi.gatewayIP(),1883);
     mqttClient->setCallback(mqttMessage);
     mqttClient->setBufferSize(1024);
     mqttClient->setSocketTimeout(2);
