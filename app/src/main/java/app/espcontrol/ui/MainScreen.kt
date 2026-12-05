@@ -169,7 +169,7 @@ fun MainScreen(vm: ControlViewModel) {
                 Sheet.CONNECTION -> ConnectionSheet(vm, closeSheet)
                 Sheet.SCROLL -> ScrollSheet(s, vm, closeSheet)
                 Sheet.EFFECTS -> EffectsSheet(s, vm, closeSheet)
-                Sheet.FIRMWARE -> FirmwareSheet(s, closeSheet)
+                Sheet.FIRMWARE -> FirmwareSheet(s, vm, closeSheet)
                 else -> {}
             }
         }
@@ -583,6 +583,13 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
     var relayPort by remember { mutableStateOf(initial["relay_port"].orEmpty()) }
     var udpAppPort by remember { mutableStateOf(initial["udp_app_port"].orEmpty()) }
     var udpDevicePort by remember { mutableStateOf(initial["udp_device_port"].orEmpty()) }
+    val cloudInitial = remember { vm.cloudConfig() }
+    var cloudHost by remember { mutableStateOf(cloudInitial.host) }
+    var cloudPort by remember { mutableStateOf(cloudInitial.port) }
+    var cloudUserId by remember { mutableStateOf(cloudInitial.userId) }
+    var cloudDeviceId by remember { mutableStateOf(cloudInitial.deviceId) }
+    var cloudOwnerKey by remember { mutableStateOf(cloudInitial.ownerKey) }
+    var cloudCa by remember { mutableStateOf(cloudInitial.caCertificate) }
     var error by remember { mutableStateOf("") }
 
     Box(Modifier.fillMaxSize()) {
@@ -605,15 +612,26 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             T("Legacy UDP fields (unused in v2)", 13f, C.Muted, weight = FontWeight.SemiBold)
             ConfigInput("App listen port", udpAppPort) { udpAppPort = it }
             ConfigInput("ESP device listen port", udpDevicePort) { udpDevicePort = it }
-            T("Only BLE GATT settings are active in this protocol version.", 10.5f, C.Muted)
+            T("VPS / Cloud MQTT", 13f, C.Orange, weight = FontWeight.SemiBold)
+            T("Use the same broker credentials configured in the ESP32 firmware generator. TLS is required; broker port defaults to 8883.", 11.5f, C.Muted)
+            ConfigInput("VPS hostname", cloudHost) { cloudHost = it }
+            ConfigInput("MQTT TLS port", cloudPort) { cloudPort = it }
+            ConfigInput("User ID", cloudUserId) { cloudUserId = it }
+            ConfigInput("Device ID", cloudDeviceId) { cloudDeviceId = it }
+            ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it }
+            ConfigTextArea("TLS Root CA certificate (PEM)", cloudCa, 110.dp) { cloudCa = it }
+            T("Credentials are stored locally in app preferences. Keep the owner key and generated firmware private.", 10.5f, C.Warn)
             if (error.isNotBlank()) T(error, 11f, C.Danger)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 PillButton("Save", 90.dp, {
-                    val ok = vm.saveTransportConfig(mapOf(
+                    val bleOk = vm.saveTransportConfig(mapOf(
                         "ble_service" to service, "ble_command" to command, "ble_events" to events,
                         "ble_prefix" to prefix, "relay_host" to relayHost, "relay_port" to relayPort, "udp_app_port" to udpAppPort, "udp_device_port" to udpDevicePort,
                     ))
-                    error = if (ok) "" else "Check UUIDs, prefix and all ports (1–65535)."
+                    val cloudOk = vm.saveCloudConfig(ControlViewModel.CloudConfig(
+                        cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa
+                    ))
+                    error = if (bleOk && cloudOk) "" else "Check BLE UUIDs/ports and complete VPS fields with a PEM CA certificate."
                 }, primary = true)
                 BackBtn(onClose)
             }
@@ -633,6 +651,22 @@ private fun ConfigInput(label: String, value: String, onChange: (String) -> Unit
             modifier = Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(9.dp))
                 .background(Color(0xFF0E0F14)).border(1.dp, C.Line, RoundedCornerShape(9.dp))
                 .padding(horizontal = 9.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun ConfigTextArea(label: String, value: String, height: androidx.compose.ui.unit.Dp, onChange: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        T(label, 10.5f, C.Muted)
+        androidx.compose.foundation.text.BasicTextField(
+            value = value, onValueChange = onChange,
+            textStyle = androidx.compose.ui.text.TextStyle(
+                color = C.Text, fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
+            ),
+            modifier = Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(9.dp))
+                .background(Color(0xFF0E0F14)).border(1.dp, C.Line, RoundedCornerShape(9.dp))
+                .padding(9.dp),
         )
     }
 }
@@ -732,8 +766,15 @@ private fun EffectsSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) 
 }
 
 @Composable
-private fun FirmwareSheet(s: UiState, onClose: () -> Unit) {
+private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val cloudInitial = remember { vm.cloudConfig() }
+    var cloudHost by remember { mutableStateOf(cloudInitial.host) }
+    var cloudPort by remember { mutableStateOf(cloudInitial.port) }
+    var cloudUserId by remember { mutableStateOf(cloudInitial.userId) }
+    var cloudDeviceId by remember { mutableStateOf(cloudInitial.deviceId) }
+    var cloudOwnerKey by remember { mutableStateOf(cloudInitial.ownerKey) }
+    var cloudCa by remember { mutableStateOf(cloudInitial.caCertificate) }
     var deviceName by remember { mutableStateOf("ESP32") }
     var candidates by remember { mutableStateOf(listOf(
         FirmwareCandidate("1","RGB","18","64","RGB Strip"),
@@ -753,6 +794,15 @@ private fun FirmwareSheet(s: UiState, onClose: () -> Unit) {
             T("Firmware generator",17f,weight=FontWeight.SemiBold)
             T("Create candidates one by one. Choose RGB or Switch, assign its GPIO, and set LED count for RGB candidates.",11.5f,C.Muted)
             ConfigInput("ESP32 display name",deviceName){deviceName=it; generated=""}
+            T("VPS / Cloud MQTT configuration",12f,C.Orange,FontWeight.SemiBold)
+            T("Leave VPS hostname empty to generate without cloud credentials. When configured, use the same values as Connection configuration.",10.5f,C.Muted)
+            ConfigInput("VPS hostname", cloudHost) { cloudHost = it; generated = "" }
+            ConfigInput("MQTT TLS port", cloudPort) { cloudPort = it; generated = "" }
+            ConfigInput("User ID", cloudUserId) { cloudUserId = it; generated = "" }
+            ConfigInput("Device ID", cloudDeviceId) { cloudDeviceId = it; generated = "" }
+            ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it; generated = "" }
+            ConfigTextArea("TLS Root CA certificate (PEM)", cloudCa, 100.dp) { cloudCa = it; generated = "" }
+            T("The current generator embeds these VPS values only. MQTT networking, SoftAP provisioning and cloud mode switching are not yet implemented in this firmware template.",10.5f,C.Warn)
             T("Preset effects included in this firmware",11.5f,C.Muted,FontWeight.SemiBold)
             listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase").forEach { (id, name) ->
                 PillButton(if (id in enabledEffects) "✓ $name" else "＋ $name", 138.dp, {
@@ -774,7 +824,10 @@ private fun FirmwareSheet(s: UiState, onClose: () -> Unit) {
                     ); generated=""
                 })
                 PillButton("Generate code",150.dp,{
-                    val result=runCatching { FirmwareCodeGenerator.generate(deviceName,candidates,enabledEffects) }
+                    val result=runCatching { FirmwareCodeGenerator.generate(
+                        deviceName, candidates, enabledEffects,
+                        FirmwareCloudConfig(cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa)
+                    ) }
                     generated=result.getOrNull().orEmpty()
                     error=result.exceptionOrNull()?.message.orEmpty()
                 },primary=true)
