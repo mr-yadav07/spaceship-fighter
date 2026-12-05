@@ -182,8 +182,8 @@ class LocalMqttBroker private constructor(private val context: Context) {
         val flags = b[p++].toInt() and 255
         p += 2 // keepalive
         val clientId = string()
-        if (flags and 0x80 == 0 || flags and 0x40 == 0) throw IllegalArgumentException("Credentials required")
-        if (flags and 0x04 != 0) throw IllegalArgumentException("Will not supported")
+        if ((flags and 0x80) == 0 || (flags and 0x40) == 0) throw IllegalArgumentException("Credentials required")
+        if ((flags and 0x04) != 0) throw IllegalArgumentException("Will not supported")
         val user = string()
         val password = string()
         return Connect(clientId, user, password)
