@@ -139,6 +139,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         val id=a.deviceId.lowercase()
         val l=links[id] ?: Link(id,a.address,a.name).also { links[id]=it }
         l.name=a.name
+        l.localMqttRoute=false; l.mqttRoute=false
         savedPairs[id]?.let { saved -> l.name=saved.name.ifBlank { l.name }; l.paired=true }
         byAddress[a.address]=id
         publish()
