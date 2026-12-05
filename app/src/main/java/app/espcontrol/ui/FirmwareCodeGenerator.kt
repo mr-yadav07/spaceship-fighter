@@ -52,15 +52,17 @@ object FirmwareCodeGenerator {
         val cloudPort = cloud.port.toIntOrNull()
         require(cloud.host.isBlank() || (cloudPort != null && cloudPort in 1..65535)) { "MQTT TLS port must be 1–65535." }
         val cloudEnabled = cloud.host.isNotBlank()
-        if (cloudEnabled) require(cloud.userId.isNotBlank() && cloud.deviceId.isNotBlank() &&
-            cloud.ownerKey.isNotBlank() && cloud.caCertificate.contains("BEGIN CERTIFICATE") &&
-            cloud.wifiSsid.isNotBlank()) {
-            "For cloud mode, enter Wi-Fi SSID, User ID, Device ID, Owner Key and a PEM CA certificate."
+        val localEnabled = cloud.wifiSsid.isNotBlank()
+        if (cloudEnabled || localEnabled) require(cloud.userId.isNotBlank() && cloud.deviceId.isNotBlank() &&
+            cloud.ownerKey.isNotBlank() && cloud.wifiSsid.isNotBlank() &&
+            (!cloudEnabled || cloud.caCertificate.contains("BEGIN CERTIFICATE"))) {
+            "For local mode, enter Wi-Fi SSID, User ID, Device ID and Owner Key. VPS fallback also needs hostname and PEM CA certificate."
         }
         fun cpp(value: String): String = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "")
         return SOURCE.replace("@DEVICE@", safeName).replace("@CANDIDATES@", rows)
             .replace("@EFFECTS@", effectRows).replace("@EFFECT_COUNT@", selectedEffects.size.toString())
             .replace("@CLOUD_ENABLED@", if (cloudEnabled) "true" else "false")
+            .replace("@LOCAL_ENABLED@", if (localEnabled) "true" else "false")
             .replace("@MQTT_HOST@", cpp(cloud.host.trim()))
             .replace("@MQTT_PORT@", if (cloudEnabled) cloudPort.toString() else "8883")
             .replace("@MQTT_USER_ID@", cpp(cloud.userId.trim()))
@@ -92,6 +94,7 @@ static constexpr char EVENTS_UUID[] = "a6c60003-6b9f-4d8e-a251-5bd248e8c101";
 
 // VPS MQTT configuration emitted by the generator. Exactly one transport is started at boot.
 static constexpr bool CLOUD_CONFIGURED = @CLOUD_ENABLED@;
+static constexpr bool LOCAL_CONFIGURED = @LOCAL_ENABLED@;
 static const char MQTT_HOST[] = "@MQTT_HOST@";
 static constexpr uint16_t MQTT_PORT = @MQTT_PORT@;
 static const char MQTT_USER_ID[] = "@MQTT_USER_ID@";
@@ -101,7 +104,12 @@ static const char MQTT_ROOT_CA[] = R"PEM(@MQTT_CA@)PEM";
 static const char WIFI_SSID[] = "@WIFI_SSID@";
 static const char WIFI_PASSWORD[] = "@WIFI_PASSWORD@";
 static WiFiClientSecure mqttTls;
-static PubSubClient mqttClient(mqttTls);
+static WiFiClient mqttPlain;
+static PubSubClient mqttCloudClient(mqttTls);
+static PubSubClient mqttLocalClient(mqttPlain);
+static PubSubClient* mqttClient=nullptr;
+static bool cloudFallbackActive=false;
+static uint32_t localStartedAt=0;
 static char MQTT_UP_TOPIC[128], MQTT_DOWN_TOPIC[128];
 static uint32_t lastMqttAttempt=0;
 
@@ -163,8 +171,8 @@ static void sendFrame(uint8_t type, const std::vector<uint8_t>& payload) {
   if (payload.size()>1000) return;
   std::vector<uint8_t> frame = {MAGIC0,MAGIC1,VERSION,type,(uint8_t)payload.size(),(uint8_t)(payload.size()>>8)};
   frame.insert(frame.end(),payload.begin(),payload.end());
-  if (CLOUD_CONFIGURED) {
-    if (mqttClient.connected()) mqttClient.publish(MQTT_UP_TOPIC,frame.data(),frame.size());
+  if (CLOUD_CONFIGURED || LOCAL_CONFIGURED) {
+    if (mqttClient && mqttClient->connected()) mqttClient->publish(MQTT_UP_TOPIC,frame.data(),frame.size());
   } else if (eventChar) {
     eventChar->setValue(frame.data(),frame.size());
     eventChar->notify();
@@ -293,23 +301,29 @@ static void mqttMessage(char*, uint8_t* payload, unsigned int length) {
   onCommand(payload,length);
 }
 static void serviceMqtt() {
-  if (!CLOUD_CONFIGURED) return;
+  if (!CLOUD_CONFIGURED && !LOCAL_CONFIGURED) return;
   if (WiFi.status()!=WL_CONNECTED) {
-    if (mqttClient.connected()) mqttClient.disconnect();
+    if (mqttClient && mqttClient->connected()) mqttClient->disconnect();
     return;
   }
-  if (!mqttClient.connected()) {
-    uint32_t now=millis();
-    if (now-lastMqttAttempt<5000) return;
+  uint32_t now=millis();
+  if (!cloudFallbackActive && LOCAL_CONFIGURED && (uint32_t)(now-localStartedAt)>=6000 && CLOUD_CONFIGURED) {
+    cloudFallbackActive=true;
+    mqttClient=&mqttCloudClient;
+    mqttTls.setCACert(MQTT_ROOT_CA);
+    mqttClient->setServer(MQTT_HOST,MQTT_PORT);
+  }
+  if (!mqttClient || !mqttClient->connected()) {
+    if (now-lastMqttAttempt<1500) return;
     lastMqttAttempt=now;
     String clientId=String("esp-")+MQTT_DEVICE_ID;
-    if (mqttClient.connect(clientId.c_str(),MQTT_USER_ID,MQTT_OWNER_KEY)) {
-      mqttClient.subscribe(MQTT_DOWN_TOPIC,1);
+    if (mqttClient->connect(clientId.c_str(),MQTT_USER_ID,MQTT_OWNER_KEY)) {
+      mqttClient->subscribe(MQTT_DOWN_TOPIC,1);
       wantCaps=true;
       wantStatus=true;
     }
   } else {
-    mqttClient.loop();
+    mqttClient->loop();
   }
 }
 class Callbacks : public NimBLECharacteristicCallbacks {
@@ -420,15 +434,20 @@ void setup() {
       states[i].strip->begin(); states[i].strip->clear(); states[i].strip->show();
     }
   }
-  if (CLOUD_CONFIGURED) {
+  if (CLOUD_CONFIGURED || LOCAL_CONFIGURED) {
     snprintf(MQTT_UP_TOPIC,sizeof(MQTT_UP_TOPIC),"espcontrol/v2/%s/up",MQTT_DEVICE_ID);
     snprintf(MQTT_DOWN_TOPIC,sizeof(MQTT_DOWN_TOPIC),"espcontrol/v2/%s/down",MQTT_DEVICE_ID);
-    mqttTls.setCACert(MQTT_ROOT_CA);
-    mqttClient.setServer(MQTT_HOST,MQTT_PORT);
-    mqttClient.setCallback(mqttMessage);
-    mqttClient.setBufferSize(1024);
+    mqttClient=&mqttLocalClient;
+    mqttClient->setServer(WiFi.gatewayIP(),1883);
+    mqttClient->setCallback(mqttMessage);
+    mqttClient->setBufferSize(1024);
+    mqttClient->setSocketTimeout(2);
+    mqttCloudClient.setCallback(mqttMessage);
+    mqttCloudClient.setBufferSize(1024);
+    mqttCloudClient.setSocketTimeout(2);
     WiFi.mode(WIFI_STA);
     WiFi.begin(WIFI_SSID,WIFI_PASSWORD);
+    localStartedAt=millis();
   } else {
     char advName[18];
     snprintf(advName,sizeof(advName),"ESPC-%012llX",(unsigned long long)(ESP.getEfuseMac()&0xFFFFFFFFFFFFULL));
