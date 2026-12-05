@@ -3,6 +3,9 @@ package app.espcontrol.transport
 import android.content.Context
 import app.espcontrol.core.RouteKind
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,9 +35,21 @@ class MqttTransport(private val context: Context) : Transport {
     val connected: StateFlow<Boolean> = connectedFlow.asStateFlow()
     private var client: MqttAsyncClient? = null
     @Volatile private var deviceId = ""
+    @Volatile private var enabled = false
+    @Volatile private var retryNeeded = false
 
-    override fun start(scope: CoroutineScope) { reconnect() }
+    override fun start(scope: CoroutineScope) {
+        enabled = true
+        reconnect()
+        scope.launch {
+            while (isActive) {
+                delay(8000)
+                if (enabled && retryNeeded) reconnect()
+            }
+        }
+    }
     override fun stop() {
+        enabled = false
         connectedFlow.value = false
         runCatching { client?.disconnect() }
         runCatching { client?.close() }
@@ -42,7 +57,12 @@ class MqttTransport(private val context: Context) : Transport {
     }
 
     @Synchronized fun reconnect() {
-        stop()
+        enabled = true
+        connectedFlow.value = false
+        runCatching { client?.disconnect() }
+        runCatching { client?.close() }
+        client = null
+        retryNeeded = false
         val host = prefs.getString("cloud_host", "").orEmpty().trim()
         val port = prefs.getString("cloud_port", "8883")?.toIntOrNull() ?: 8883
         val user = prefs.getString("cloud_user_id", "").orEmpty().trim()
@@ -68,9 +88,10 @@ class MqttTransport(private val context: Context) : Transport {
             mqtt.setCallback(object : MqttCallbackExtended {
                 override fun connectComplete(reconnect: Boolean, serverURI: String?) {
                     connectedFlow.value = true
+                    retryNeeded = false
                     mqtt.subscribe(topic("up"), 1)
                 }
-                override fun connectionLost(cause: Throwable?) { connectedFlow.value = false }
+                override fun connectionLost(cause: Throwable?) { connectedFlow.value = false; retryNeeded = true }
                 override fun messageArrived(topic: String?, message: MqttMessage?) {
                     val bytes = message?.payload ?: return
                     incomingFlow.tryEmit(Rx(kind, bytes.copyOf(), deviceId))
@@ -84,10 +105,12 @@ class MqttTransport(private val context: Context) : Transport {
                 }
                 override fun onFailure(asyncActionToken: IMqttToken?, exception: Throwable?) {
                     connectedFlow.value = false
+                    retryNeeded = true
                 }
             })
         } catch (_: Exception) {
             connectedFlow.value = false
+            retryNeeded = true
         }
     }
 
