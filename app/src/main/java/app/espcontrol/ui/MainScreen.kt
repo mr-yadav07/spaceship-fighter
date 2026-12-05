@@ -1,5 +1,6 @@
 package app.espcontrol.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -72,6 +74,30 @@ fun MainScreen(vm: ControlViewModel) {
     var switchMode by remember { mutableStateOf("Toggle") }
     val revolverController = remember { RevolverController() }
     val revolverScope = rememberCoroutineScope()
+
+    BackHandler(enabled = panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
+        when {
+            sheet != Sheet.NONE -> {
+                sheet = Sheet.NONE
+                panel = when (sheetOrigin) {
+                    Panel.SETTINGS -> Panel.SETTINGS
+                    Panel.MENU -> Panel.MENU
+                    else -> Panel.NONE
+                }
+                if (sheetOrigin == Panel.NONE) infoOpen = true
+            }
+            panel != Panel.NONE -> {
+                panel = Panel.NONE
+                if (panelOriginInfo) infoOpen = true
+                panelOriginInfo = false
+                settingsSheet = Sheet.NONE
+                menuSheet = Sheet.NONE
+            }
+            infoOpen -> {
+                if (infoTopic.isNotEmpty()) infoTopic = "" else infoOpen = false
+            }
+        }
+    }
 
     val eff = Triple(s.effR, s.effG, s.effB)
     val anySelOn = s.rgbPowerOn
@@ -180,6 +206,8 @@ fun MainScreen(vm: ControlViewModel) {
                     panel = Panel.NONE
                     if (panelOriginInfo) infoOpen = true
                     panelOriginInfo = false
+                    settingsSheet = Sheet.NONE
+                    menuSheet = Sheet.NONE
                 })
             }
         }
@@ -252,7 +280,7 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
         "Effect" to "Browse effects advertised by connected ESP32 devices. Theme configuration changes the app appearance."
     )
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.offset(38.dp, 112.dp).width(314.dp).height(620.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(620.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 T(if (topic.isEmpty()) "INFORMATION GUIDE" else topic, 17f, weight = FontWeight.SemiBold)
                 T("‹", 26f, C.Muted, modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 8.dp))
@@ -382,7 +410,7 @@ private fun MenuPanel(onClose: () -> Unit, onOpen: (Sheet) -> Unit) {
     )
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(112.dp, 264.dp).width(230.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(22.dp))
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -472,7 +500,7 @@ private fun ThemeSheet(selected: String, onSelect: (String) -> Unit, onClose: ()
     val themes = listOf("Dark" to Color(0xFF0E0F14), "Light" to Color(0xFFF2F3F7), "AMOLED" to Color.Black)
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(56.dp, 236.dp).width(286.dp).height(340.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(340.dp)
                 .clip(RoundedCornerShape(24.dp)).background(Color(0xE612141C))
                 .border(1.dp, C.Line, RoundedCornerShape(24.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -502,7 +530,7 @@ private fun SwitchConfigSheet(
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(56.dp, 236.dp).width(286.dp).height(340.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(340.dp)
                 .clip(RoundedCornerShape(24.dp)).background(Color(0xE612141C))
                 .border(1.dp, C.Line, RoundedCornerShape(24.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -541,7 +569,7 @@ private fun ScanPanel(s: UiState, vm: ControlViewModel, onClose: () -> Unit) {
     val scanStatus by vm.scanStatus.collectAsState()
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(84.dp, (780 - (s.devices.size * 56 + 92)).coerceAtMost(190).coerceAtLeast(150).dp).width(258.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().heightIn(max = 620.dp)
                 .clip(RoundedCornerShape(26.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(26.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -594,7 +622,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(42.dp, 100.dp).width(314.dp).height(590.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(590.dp)
                 .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(24.dp))
                 .padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -676,7 +704,7 @@ private fun SecuritySheet(vm: ControlViewModel, onClose: () -> Unit) {
     var key by remember { mutableStateOf(vm.ownerKey()) }
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(56.dp, 260.dp).width(286.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(24.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -705,7 +733,7 @@ private fun ScrollSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) {
     )
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(56.dp, 260.dp).width(286.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(24.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -737,7 +765,7 @@ private fun EffectsSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) 
         .distinctBy { it.lowercase() }.sorted()
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(42.dp, 150.dp).width(314.dp).height(520.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(520.dp)
                 .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(24.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -788,7 +816,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
     var error by remember { mutableStateOf("") }
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(18.dp, 66.dp).width(324.dp).height(690.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(690.dp)
                 .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp,C.Line,RoundedCornerShape(24.dp))
                 .padding(12.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -906,7 +934,7 @@ private fun CandidateEditor(candidate: FirmwareCandidate,onChange:(FirmwareCandi
 private fun DevicesSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.offset(56.dp, 236.dp).width(286.dp).height(520.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(520.dp)
                 .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(24.dp))
                 .padding(16.dp),
         ) {
