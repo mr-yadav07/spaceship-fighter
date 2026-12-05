@@ -600,7 +600,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             T("Connection configuration", 17f, weight = FontWeight.SemiBold)
-            T("BLE Protocol v2 over BLE, or optional TLS MQTT over your VPS. Legacy UDP and relay fields are inactive.", 11.5f, C.Muted)
+            T("BLE Protocol v2, phone-hotspot MQTT on port 1883, or VPS TLS MQTT. Legacy UDP and relay fields are inactive.", 11.5f, C.Muted)
             T("BLE", 13f, C.Orange, weight = FontWeight.SemiBold)
             ConfigInput("Service UUID", service) { service = it }
             ConfigInput("Command characteristic UUID", command) { command = it }
@@ -612,14 +612,14 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             T("Legacy UDP fields (unused in v2)", 13f, C.Muted, weight = FontWeight.SemiBold)
             ConfigInput("App listen port", udpAppPort) { udpAppPort = it }
             ConfigInput("ESP device listen port", udpDevicePort) { udpDevicePort = it }
-            T("VPS / Cloud MQTT", 13f, C.Orange, weight = FontWeight.SemiBold)
-            T("Use the same broker credentials configured in the ESP32 firmware generator. TLS is required; broker port defaults to 8883.", 11.5f, C.Muted)
+            T("Local hotspot / VPS MQTT", 13f, C.Orange, weight = FontWeight.SemiBold)
+            T("Save User ID, Device ID and Owner Key for the phone broker. Leave VPS hostname and CA blank for local-only mode. If VPS is configured, ESP32 tries local MQTT first for 6 seconds, then switches to VPS TLS.", 11.5f, C.Muted)
             ConfigInput("VPS hostname (optional)", cloudHost) { cloudHost = it }
             ConfigInput("VPS MQTT TLS port", cloudPort) { cloudPort = it }
             ConfigInput("User ID", cloudUserId) { cloudUserId = it }
             ConfigInput("Device ID", cloudDeviceId) { cloudDeviceId = it }
             ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it }
-            ConfigTextArea("TLS Root CA certificate (PEM)", cloudCa, 110.dp) { cloudCa = it }
+            ConfigTextArea("VPS TLS Root CA certificate (optional for local)", cloudCa, 110.dp) { cloudCa = it }
             T("Credentials are stored locally in app preferences. Keep the owner key and generated firmware private.", 10.5f, C.Warn)
             if (error.isNotBlank()) T(error, 11f, C.Danger)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -812,7 +812,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
                 ))
                 error = if (ok) "" else "Complete all VPS fields and provide a PEM CA certificate."
             })
-            T("ESP32 tries phone hotspot MQTT at gateway IP:1883 for 6 seconds, then uses VPS TLS MQTT if configured. With no Wi-Fi credentials it uses BLE. Install PubSubClient, NimBLE-Arduino 2.x and Adafruit NeoPixel.",10.5f,C.Warn)
+            T("Enable the phone hotspot and use its SSID/password here. ESP32 connects to the phone gateway at port 1883; if local MQTT is unavailable for 6 seconds it switches to VPS TLS when configured. Without Wi-Fi credentials it uses BLE. Install PubSubClient, NimBLE-Arduino 2.x and Adafruit NeoPixel.",10.5f,C.Warn)
             T("Preset effects included in this firmware",11.5f,C.Muted,FontWeight.SemiBold)
             listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase").forEach { (id, name) ->
                 PillButton(if (id in enabledEffects) "✓ $name" else "＋ $name", 138.dp, {
