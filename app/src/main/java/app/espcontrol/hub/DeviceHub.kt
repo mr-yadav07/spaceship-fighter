@@ -93,6 +93,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             launch { ble.ready.collect { ready ->
                 lock.withLock {
                     links.values.forEach { l ->
+                        if (l.mqttRoute) return@forEach
                         if(l.address in ready && l.state==LinkState.CONNECTING) {
                             l.state=LinkState.ONLINE
                             send(l,ProtocolV2.CAPS_REQUEST)
