@@ -54,7 +54,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         val id:String, var address:String, var name:String, var state:LinkState=LinkState.OFFLINE,
         var paired:Boolean=false, var caps:Capabilities?=null, val rgb:HashMap<Int,RgbState> = hashMapOf(),
         val switches:HashMap<Int,Boolean> = hashMapOf(), var lastError:String?=null,
-        val pending:HashMap<String,ByteArray> = hashMapOf(), var sendJob:Job? = null, var mqttRoute:Boolean=false
+        val pending:HashMap<String,ByteArray> = hashMapOf(), var sendJob:Job? = null, var mqttRoute:Boolean=false, var localMqttRoute:Boolean=false
     )
 
     fun start() {
@@ -62,7 +62,25 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         started=true
         scope.launch {
             launch { ble.incoming.collect { onRx(it) } }
-            launch { mqtt.incoming.collect { onRx(Rx(it.route,it.bytes,"mqtt:"+it.source.lowercase())) } }\n            launch { localMqtt.incoming.collect { onRx(it) } }\n            launch { localMqtt.connected.collect { ids ->\n                lock.withLock {\n                    val deviceId=prefs.getString("cloud_device_id","").orEmpty().trim()\n                    if (deviceId.isNotBlank()) {\n                        val id=deviceId.lowercase()\n                        val source="localmqtt:"+id\n                        val online=id in ids.map { it.lowercase() }.toSet()\n                        val l=links[id] ?: Link(id,source,deviceId).also { links[id]=it }\n                        l.localMqttRoute=true; l.mqttRoute=false; l.name=deviceId\n                        l.address=source; byAddress[source]=id\n                        l.state=if(online) LinkState.CONNECTING else LinkState.OFFLINE\n                        if(!online) { l.caps=null; l.rgb.clear(); l.switches.clear() }\n                        publish()\n                        if(online) { send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST) }\n                    }\n                }\n            } }
+            launch { mqtt.incoming.collect { onRx(Rx(it.route,it.bytes,"mqtt:"+it.source.lowercase())) } }
+            launch { localMqtt.incoming.collect { onRx(it) } }
+            launch { localMqtt.connected.collect { ids ->
+                lock.withLock {
+                    val deviceId=prefs.getString("cloud_device_id","").orEmpty().trim()
+                    if (deviceId.isNotBlank()) {
+                        val id=deviceId.lowercase()
+                        val source="localmqtt:"+id
+                        val online=id in ids.map { it.lowercase() }.toSet()
+                        val l=links[id] ?: Link(id,source,deviceId).also { links[id]=it }
+                        l.localMqttRoute=true; l.mqttRoute=false; l.name=deviceId
+                        l.address=source; byAddress[source]=id
+                        l.state=if(online) LinkState.CONNECTING else LinkState.OFFLINE
+                        if(!online) { l.caps=null; l.rgb.clear(); l.switches.clear() }
+                        publish()
+                        if(online) { send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST) }
+                    }
+                }
+            } }
             launch { mqtt.connected.collect { online ->
                 lock.withLock {
                     val deviceId=prefs.getString("cloud_device_id","").orEmpty().trim()
@@ -161,7 +179,8 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
 
     private suspend fun send(l:Link,type:Int,payload:ByteArray=byteArrayOf()):Boolean {
         val packet=ProtocolV2.encode(type,payload)
-        if(l.localMqttRoute) return localMqtt.send(l.id,packet)\n        if(l.mqttRoute) return mqtt.send(packet)
+        if(l.localMqttRoute) return localMqtt.send(l.id,packet)
+        if(l.mqttRoute) return mqtt.send(packet)
         if(!ble.isReady(l.address)) return false
         return ble.send(l.address,packet)
     }
