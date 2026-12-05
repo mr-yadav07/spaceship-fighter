@@ -35,6 +35,7 @@ class LocalMqttBroker private constructor(private val context: Context) {
     private val rxFlow = MutableSharedFlow<Rx>(extraBufferCapacity = 128)
     val incoming = rxFlow.asSharedFlow()
     private val connectedFlow = MutableStateFlow<Set<String>>(emptySet())
+    private val packetIds = java.util.concurrent.atomic.AtomicInteger(1)
     val connected = connectedFlow.asStateFlow()
     @Volatile private var server: ServerSocket? = null
 
@@ -78,7 +79,8 @@ class LocalMqttBroker private constructor(private val context: Context) {
             val topic = "espcontrol/v2/$deviceId/down".toByteArray(Charsets.UTF_8)
             val body = ByteArrayOutputStreamCompat()
             body.writeShort(topic.size); body.write(topic)
-            body.write(payload)
+            val packetId = packetIds.getAndUpdate { if (it >= 65535) 1 else it + 1 }
+            body.writeShort(packetId); body.write(payload)
             synchronized(client.writeLock) { writePacket(client.out, 0x32, body.toByteArray()) }
             true
         }.getOrDefault(false)
@@ -132,7 +134,7 @@ class LocalMqttBroker private constructor(private val context: Context) {
                             val topic = String(body, p, n, Charsets.UTF_8); p += n
                             val qos = body[p++].toInt() and 255
                             val wanted = "espcontrol/v2/${c.id}/down"
-                            grants.add(if (topic == wanted && qos <= 1) 1 else 0x80.toByte())
+                            grants.add(if (topic == wanted && qos <= 1) 1.toByte() else 0x80.toByte())
                         }
                         val ack = byteArrayOf((id shr 8).toByte(), id.toByte()) + grants.toByteArray()
                         writePacket(output, 0x90, ack)
