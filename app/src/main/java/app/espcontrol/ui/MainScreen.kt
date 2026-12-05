@@ -600,7 +600,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             T("Connection configuration", 17f, weight = FontWeight.SemiBold)
-            T("BLE Protocol v2 only. UUIDs and advertised-name prefix must match your ESP32 firmware. UDP and relay are not used.", 11.5f, C.Muted)
+            T("BLE Protocol v2 over BLE, or optional TLS MQTT over your VPS. Legacy UDP and relay fields are inactive.", 11.5f, C.Muted)
             T("BLE", 13f, C.Orange, weight = FontWeight.SemiBold)
             ConfigInput("Service UUID", service) { service = it }
             ConfigInput("Command characteristic UUID", command) { command = it }
@@ -845,7 +845,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             if(error.isNotBlank()) T(error,11f,C.Danger)
             if(generated.isNotBlank()) {
                 T("Generated upload-ready sketch",12f,C.Orange,FontWeight.SemiBold)
-                T("Use the Copy button for the complete source. Install NimBLE-Arduino 2.x and Adafruit NeoPixel, select ESP32 Dev Module, then upload.",11f,C.Muted)
+                T("Use the Copy button for the complete source. Install NimBLE-Arduino 2.x, Adafruit NeoPixel and PubSubClient; select ESP32 Dev Module, then upload.",11f,C.Muted)
                 PillButton("Copy complete firmware code",230.dp,{
                     clipboard.setText(androidx.compose.ui.text.AnnotatedString(generated))
                 },primary=true)
