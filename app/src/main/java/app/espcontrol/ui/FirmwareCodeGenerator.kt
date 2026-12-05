@@ -308,7 +308,7 @@ static void serviceMqtt() {
   }
   if (!cloudFallbackActive && mqttClient) mqttClient->setServer(WiFi.gatewayIP(),1883);
   uint32_t now=millis();
-  if (!cloudFallbackActive && LOCAL_CONFIGURED && (uint32_t)(now-localStartedAt)>=6000 && CLOUD_CONFIGURED) {
+  if (!cloudFallbackActive && LOCAL_CONFIGURED && (!mqttClient || !mqttClient->connected()) && (uint32_t)(now-localStartedAt)>=6000 && CLOUD_CONFIGURED) {
     cloudFallbackActive=true;
     mqttClient=&mqttCloudClient;
     mqttTls.setCACert(MQTT_ROOT_CA);
