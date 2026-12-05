@@ -51,7 +51,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     private val savedPairs by lazy { store.load().associateBy { it.id.lowercase() } }
 
     private data class Link(
-        val id:String, val address:String, var name:String, var state:LinkState=LinkState.OFFLINE,
+        val id:String, var address:String, var name:String, var state:LinkState=LinkState.OFFLINE,
         var paired:Boolean=false, var caps:Capabilities?=null, val rgb:HashMap<Int,RgbState> = hashMapOf(),
         val switches:HashMap<Int,Boolean> = hashMapOf(), var lastError:String?=null,
         val pending:HashMap<String,ByteArray> = hashMapOf(), var sendJob:Job? = null, var mqttRoute:Boolean=false
@@ -95,7 +95,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             launch { ble.ready.collect { ready ->
                 lock.withLock {
                     links.values.forEach { l ->
-                        if (l.mqttRoute) return@forEach
+                        if (l.mqttRoute || l.localMqttRoute) return@forEach
                         if(l.address in ready && l.state==LinkState.CONNECTING) {
                             l.state=LinkState.ONLINE
                             send(l,ProtocolV2.CAPS_REQUEST)
