@@ -46,7 +46,7 @@ object FirmwareCodeGenerator {
             else "  {SWITCH_KIND, $id, $pin, 0, \"$name\"}"
         }
         val selectedEffects = presetEffects.filter { it.first in enabledEffects }
-        val effectRows = selectedEffects.joinToString(",\\n") { (id, name) -> "  {$id, \"$name\"}" }.ifBlank { "  {0,\"\"}" }
+        val effectRows = selectedEffects.joinToString(",\n") { (id, name) -> "  {$id, \"$name\"}" }.ifBlank { "  {0,\"\"}" }
         val cloudPort = cloud.port.toIntOrNull()
         require(cloud.host.isBlank() || (cloudPort != null && cloudPort in 1..65535)) { "MQTT TLS port must be 1–65535." }
         val cloudEnabled = cloud.host.isNotBlank()
@@ -54,7 +54,7 @@ object FirmwareCodeGenerator {
             cloud.ownerKey.isNotBlank() && cloud.caCertificate.contains("BEGIN CERTIFICATE")) {
             "For cloud mode, enter User ID, Device ID, Owner Key and a PEM CA certificate."
         }
-        fun cpp(value: String): String = value.replace("\\\\", "\\\\\\\\").replace("\"", "\\\\"").replace("\\n", "\\\\n").replace("\\r", "")
+        fun cpp(value: String): String = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "")
         return SOURCE.replace("@DEVICE@", safeName).replace("@CANDIDATES@", rows)
             .replace("@EFFECTS@", effectRows).replace("@EFFECT_COUNT@", selectedEffects.size.toString())
             .replace("@CLOUD_ENABLED@", if (cloudEnabled) "true" else "false")
