@@ -76,7 +76,7 @@ class LocalMqttBroker private constructor(private val context: Context) {
     fun disconnect(deviceId: String) {\n        clients[deviceId.lowercase()]?.let { runCatching { it.socket.close() } }\n    }\n\n    fun send(deviceId: String, payload: ByteArray): Boolean {
         val client = clients[deviceId.lowercase()] ?: return false
         return runCatching {
-            val topic = "espcontrol/v2/$deviceId/down".toByteArray(Charsets.UTF_8)
+            val topic = "espcontrol/v2/${client.id}/down".toByteArray(Charsets.UTF_8)
             val body = ByteArrayOutputStreamCompat()
             body.writeShort(topic.size); body.write(topic)
             val packetId = packetIds.getAndUpdate { if (it >= 65535) 1 else it + 1 }
