@@ -71,30 +71,37 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
                         val id=deviceId.lowercase()
                         val source="localmqtt:"+id
                         val online=id in ids.map { it.lowercase() }.toSet()
-                        val l=links[id] ?: Link(id,source,deviceId).also { links[id]=it }
-                        l.localMqttRoute=true; l.mqttRoute=false; l.name=deviceId
-                        l.address=source; byAddress[source]=id
-                        l.state=if(online) LinkState.CONNECTING else LinkState.OFFLINE
-                        if(!online) { l.caps=null; l.rgb.clear(); l.switches.clear() }
-                        publish()
-                        if(online) { send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST) }
+                        val existing=links[id]
+                        if (online || existing?.localMqttRoute == true) {
+                            val l=existing ?: Link(id,source,deviceId).also { links[id]=it }
+                            l.localMqttRoute=true; l.mqttRoute=false; l.name=deviceId
+                            l.address=source; byAddress[source]=id
+                            l.state=if(online) LinkState.CONNECTING else LinkState.OFFLINE
+                            if(!online) { l.caps=null; l.rgb.clear(); l.switches.clear() }
+                            publish()
+                            if(online) { send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST) }
+                        }
                     }
                 }
             } }
             launch { mqtt.connected.collect { online ->
                 lock.withLock {
+                    val host=prefs.getString("cloud_host","").orEmpty().trim()
                     val deviceId=prefs.getString("cloud_device_id","").orEmpty().trim()
-                    if (deviceId.isNotBlank()) {
+                    if (host.isNotBlank() && deviceId.isNotBlank()) {
                         val id=deviceId.lowercase()
                         val source="mqtt:"+id
-                        val l=links[id] ?: Link(id,source,deviceId).also { it.mqttRoute=true; links[id]=it }
-                        l.mqttRoute=true
-                        l.name=deviceId
-                        byAddress[source]=id
-                        l.state=if(online) LinkState.CONNECTING else LinkState.OFFLINE
-                        if(!online) { l.caps=null; l.rgb.clear(); l.switches.clear() }
-                        publish()
-                        if(online) { send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST) }
+                        val existing=links[id]
+                        if (existing?.localMqttRoute != true) {
+                            val l=existing ?: Link(id,source,deviceId).also { links[id]=it }
+                            l.mqttRoute=true
+                            l.name=deviceId
+                            byAddress[source]=id
+                            l.state=if(online) LinkState.CONNECTING else LinkState.OFFLINE
+                            if(!online) { l.caps=null; l.rgb.clear(); l.switches.clear() }
+                            publish()
+                            if(online) { send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST) }
+                        }
                     }
                 }
             } }
