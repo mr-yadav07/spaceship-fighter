@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.eclipse.paho.client.mqttv3.IMqttActionListener
 import org.eclipse.paho.client.mqttv3.IMqttToken
+import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
 import org.eclipse.paho.client.mqttv3.MqttAsyncClient
 import org.eclipse.paho.client.mqttv3.MqttCallbackExtended
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions
@@ -96,7 +97,7 @@ class MqttTransport(private val context: Context) : Transport {
                     val bytes = message?.payload ?: return
                     incomingFlow.tryEmit(Rx(kind, bytes.copyOf(), deviceId))
                 }
-                override fun deliveryComplete(token: IMqttToken?) = Unit
+                override fun deliveryComplete(token: IMqttDeliveryToken?) = Unit
             })
             mqtt.connect(options, null, object : IMqttActionListener {
                 override fun onSuccess(asyncActionToken: IMqttToken?) {
