@@ -371,9 +371,12 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         prefs.getString("cloud_ca_certificate", "").orEmpty(),
     )
     fun saveCloudConfig(c: CloudConfig): Boolean {
+        val allBlank = c.host.isBlank() && c.userId.isBlank() && c.deviceId.isBlank() &&
+            c.ownerKey.isBlank() && c.caCertificate.isBlank()
         val port = c.port.toIntOrNull() ?: return false
-        if (port !in 1..65535 || c.host.isBlank() || c.userId.isBlank() ||
-            c.deviceId.isBlank() || c.ownerKey.isBlank() || c.caCertificate.isBlank()) return false
+        if (port !in 1..65535) return false
+        if (!allBlank && (c.host.isBlank() || c.userId.isBlank() || c.deviceId.isBlank() ||
+            c.ownerKey.isBlank() || !c.caCertificate.contains("BEGIN CERTIFICATE"))) return false
         prefs.edit()
             .putString("cloud_host", c.host.trim())
             .putString("cloud_port", port.toString())
@@ -382,7 +385,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             .putString("cloud_owner_key", c.ownerKey.trim())
             .putString("cloud_ca_certificate", c.caCertificate.trim())
             .apply()
-        msg("Cloud broker configuration saved")
+        msg(if (allBlank) "Cloud broker configuration cleared" else "Cloud broker configuration saved")
         return true
     }
 
