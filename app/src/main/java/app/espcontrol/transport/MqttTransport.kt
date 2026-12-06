@@ -20,13 +20,8 @@ import org.eclipse.paho.client.mqttv3.MqttCallbackExtended
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions
 import org.eclipse.paho.client.mqttv3.MqttMessage
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
-import java.io.ByteArrayInputStream
-import java.security.KeyStore
-import java.security.cert.CertificateFactory
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManagerFactory
 
-/** TLS MQTT route. Topics are espcontrol/v2/{deviceId}/{up|down}. */
+/** TLS MQTT app connection. Owner Key authenticates the app; devices are discovered by MAC-based topics. */
 class MqttTransport(private val context: Context) : Transport {
     override val kind = RouteKind.MQTT
     private val prefs = context.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
@@ -35,7 +30,6 @@ class MqttTransport(private val context: Context) : Transport {
     private val connectedFlow = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = connectedFlow.asStateFlow()
     private var client: MqttAsyncClient? = null
-    @Volatile private var deviceId = ""
     @Volatile private var enabled = false
     @Volatile private var retryNeeded = false
 
@@ -49,6 +43,7 @@ class MqttTransport(private val context: Context) : Transport {
             }
         }
     }
+
     override fun stop() {
         enabled = false
         connectedFlow.value = false
@@ -66,34 +61,42 @@ class MqttTransport(private val context: Context) : Transport {
         retryNeeded = false
         val host = prefs.getString("cloud_host", "").orEmpty().trim()
         val port = prefs.getString("cloud_port", "8883")?.toIntOrNull() ?: 8883
-        val user = prefs.getString("cloud_user_id", "").orEmpty().trim()
-        val password = prefs.getString("cloud_owner_key", "").orEmpty()
-        deviceId = prefs.getString("cloud_device_id", "").orEmpty().trim()
-        val pem = prefs.getString("cloud_ca_certificate", "").orEmpty()
-        if (host.isBlank() || user.isBlank() || password.isBlank() || deviceId.isBlank() ||
-            !pem.contains("BEGIN CERTIFICATE") || port !in 1..65535) return
+        val ownerKey = prefs.getString("cloud_owner_key", "").orEmpty()
+        if (host.isBlank() || ownerKey.isBlank() || port !in 1..65535) return
         try {
             val uri = "ssl://$host:$port"
-            val clientId = ("app-" + user + "-" + android.os.Build.MODEL).replace(Regex("[^A-Za-z0-9_-]"), "-").take(60)
+            val androidId = android.provider.Settings.Secure.getString(
+                context.contentResolver, android.provider.Settings.Secure.ANDROID_ID
+            ).orEmpty()
+            val clientId = ("app-" + androidId).replace(Regex("[^A-Za-z0-9_-]"), "-").take(60)
             val mqtt = MqttAsyncClient(uri, clientId, MemoryPersistence())
             client = mqtt
             val options = MqttConnectOptions().apply {
-                userName = user
-                setPassword(password.toCharArray())
+                // One Owner Key is the only user-facing credential for app and ESP32.
+                userName = ownerKey
+                setPassword(ownerKey.toCharArray())
                 isCleanSession = true
                 isAutomaticReconnect = true
                 connectionTimeout = 10
                 keepAliveInterval = 30
-                socketFactory = sslSocketFactory(pem)
+                // Paho's default SSL socket factory uses Android's system trust store
+                // and performs normal certificate-chain and hostname verification.
             }
             mqtt.setCallback(object : MqttCallbackExtended {
                 override fun connectComplete(reconnect: Boolean, serverURI: String?) {
                     connectedFlow.value = true
                     retryNeeded = false
-                    mqtt.subscribe(topic("up"), 1)
+                    mqtt.subscribe("espcontrol/v2/+/up", 1)
                 }
-                override fun connectionLost(cause: Throwable?) { connectedFlow.value = false; retryNeeded = true }
+                override fun connectionLost(cause: Throwable?) {
+                    connectedFlow.value = false
+                    retryNeeded = true
+                }
                 override fun messageArrived(topic: String?, message: MqttMessage?) {
+                    val parts = topic?.split('/') ?: return
+                    if (parts.size != 4 || parts[0] != "espcontrol" || parts[1] != "v2" || parts[3] != "up") return
+                    val deviceId = parts[2].lowercase()
+                    if (!deviceId.matches(Regex("[0-9a-f]{12}"))) return
                     val bytes = message?.payload ?: return
                     incomingFlow.tryEmit(Rx(kind, bytes.copyOf(), deviceId))
                 }
@@ -102,7 +105,7 @@ class MqttTransport(private val context: Context) : Transport {
             mqtt.connect(options, null, object : IMqttActionListener {
                 override fun onSuccess(asyncActionToken: IMqttToken?) {
                     connectedFlow.value = true
-                    mqtt.subscribe(topic("up"), 1)
+                    mqtt.subscribe("espcontrol/v2/+/up", 1)
                 }
                 override fun onFailure(asyncActionToken: IMqttToken?, exception: Throwable?) {
                     connectedFlow.value = false
@@ -115,26 +118,15 @@ class MqttTransport(private val context: Context) : Transport {
         }
     }
 
-    fun send(bytes: ByteArray): Boolean {
+    fun send(deviceId: String, bytes: ByteArray): Boolean {
         val mqtt = client ?: return false
-        if (!mqtt.isConnected) return false
+        if (!mqtt.isConnected || !deviceId.matches(Regex("[0-9a-fA-F]{12}"))) return false
         return try {
-            mqtt.publish(topic("down"), MqttMessage(bytes).apply { qos = 1; isRetained = false })
+            mqtt.publish("espcontrol/v2/${deviceId.lowercase()}/down", MqttMessage(bytes).apply {
+                qos = 1
+                isRetained = false
+            })
             true
         } catch (_: Exception) { false }
-    }
-
-    private fun topic(direction: String) = "espcontrol/v2/$deviceId/$direction"
-
-    private fun sslSocketFactory(pem: String): javax.net.ssl.SSLSocketFactory {
-        val cert = CertificateFactory.getInstance("X.509")
-            .generateCertificate(ByteArrayInputStream(pem.toByteArray(Charsets.UTF_8)))
-        val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-            load(null, null)
-            setCertificateEntry("vps-root", cert)
-        }
-        val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-        tmf.init(store)
-        return SSLContext.getInstance("TLS").apply { init(null, tmf.trustManagers, null) }.socketFactory
     }
 }
