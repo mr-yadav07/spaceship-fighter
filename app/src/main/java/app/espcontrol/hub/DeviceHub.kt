@@ -257,7 +257,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     } }
     fun rescan() { ble.ensureScanning() }
     fun onPermissionsChanged() { ble.ensureScanning() }
-    fun reconnectCloud() { mqtt.reconnect(); localMqtt.start() }
+    fun reconnectCloud() { mqtt.reconnect(); localMqtt.resetConnections(); localMqtt.start() }
 
     fun setRgb(id:String,out:Int,r:Int,g:Int,b:Int) { setRgbs(id, listOf(ProtocolV2.RgbCommand(out,r.coerceIn(0,255),g.coerceIn(0,255),b.coerceIn(0,255),255,true))) }
     fun setRgbs(id:String, values:List<ProtocolV2.RgbCommand>) {
