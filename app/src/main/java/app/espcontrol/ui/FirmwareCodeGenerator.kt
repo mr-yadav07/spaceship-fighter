@@ -134,6 +134,7 @@ static bool cloudFallbackActive=false;
 static uint32_t localStartedAt=0;
 static char MQTT_UP_TOPIC[128], MQTT_DOWN_TOPIC[128];
 static uint32_t lastMqttAttempt=0;
+static uint32_t lastMqttAnnounce=0;
 
 static constexpr uint8_t MAGIC0 = 0xEC, MAGIC1 = 0x53, VERSION = 2;
 
@@ -487,6 +488,14 @@ void setup() {
 }
 void loop() {
   serviceMqtt();
+  // Periodic retained-state-free announcements let an app discover ESP32s
+  // even when its VPS MQTT session starts after the device is already online.
+  if (mqttClient && mqttClient->connected() &&
+      (uint32_t)(millis()-lastMqttAnnounce)>=10000) {
+    lastMqttAnnounce=millis();
+    sendCaps();
+    sendStatus();
+  }
   if (wantCaps) { wantCaps=false; sendCaps(); }
   if (wantStatus) { wantStatus=false; sendStatus(); }
   applyQueued(); runTransitions(); runEffects(); flushFeedback();
