@@ -62,47 +62,35 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         started=true
         scope.launch {
             launch { ble.incoming.collect { onRx(it) } }
-            launch { mqtt.incoming.collect { onRx(Rx(it.route,it.bytes,"mqtt:"+it.source.lowercase())) } }
-            launch { localMqtt.incoming.collect { onRx(it) } }
+            launch { mqtt.incoming.collect { onMqttRx(it, false) } }
+            launch { localMqtt.incoming.collect { onMqttRx(it, true) } }
             launch { localMqtt.connected.collect { ids ->
                 lock.withLock {
-                    val deviceId=prefs.getString("cloud_device_id","").orEmpty().trim()
-                    if (deviceId.isNotBlank()) {
-                        val id=deviceId.lowercase()
+                    val onlineIds = ids.map { it.lowercase() }.toSet()
+                    links.values.filter { it.localMqttRoute && it.id !in onlineIds }.forEach { l ->
+                        l.state=LinkState.OFFLINE; l.caps=null; l.rgb.clear(); l.switches.clear()
+                    }
+                    ids.forEach { rawId ->
+                        val id=rawId.lowercase()
+                        if (!id.matches(Regex("[0-9a-f]{12}"))) return@forEach
                         val source="localmqtt:"+id
-                        val online=id in ids.map { it.lowercase() }.toSet()
-                        val existing=links[id]
-                        if (online || existing?.localMqttRoute == true) {
-                            val l=existing ?: Link(id,source,deviceId).also { links[id]=it }
-                            l.localMqttRoute=true; l.mqttRoute=false; l.name=deviceId
-                            l.address=source; byAddress[source]=id
-                            l.state=if(online) LinkState.CONNECTING else LinkState.OFFLINE
-                            if(!online) { l.caps=null; l.rgb.clear(); l.switches.clear() }
-                            publish()
-                            if(online) { send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST) }
+                        val l=links[id] ?: Link(id,source,"ESP32-${id.takeLast(4)}").also { links[id]=it }
+                        l.address=source; l.localMqttRoute=true; l.mqttRoute=false
+                        byAddress[source]=id
+                        if (l.state != LinkState.ONLINE) {
+                            l.state=LinkState.CONNECTING
+                            send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST)
                         }
                     }
+                    publish()
                 }
             } }
             launch { mqtt.connected.collect { online ->
-                lock.withLock {
-                    val host=prefs.getString("cloud_host","").orEmpty().trim()
-                    val deviceId=prefs.getString("cloud_device_id","").orEmpty().trim()
-                    if (host.isNotBlank() && deviceId.isNotBlank()) {
-                        val id=deviceId.lowercase()
-                        val source="mqtt:"+id
-                        val existing=links[id]
-                        if (existing?.localMqttRoute != true) {
-                            val l=existing ?: Link(id,source,deviceId).also { links[id]=it }
-                            l.mqttRoute=true
-                            l.name=deviceId
-                            byAddress[source]=id
-                            l.state=if(online) LinkState.CONNECTING else LinkState.OFFLINE
-                            if(!online) { l.caps=null; l.rgb.clear(); l.switches.clear() }
-                            publish()
-                            if(online) { send(l,ProtocolV2.CAPS_REQUEST); send(l,ProtocolV2.STATUS_REQUEST) }
-                        }
+                if (!online) lock.withLock {
+                    links.values.filter { it.mqttRoute }.forEach { l ->
+                        l.state=LinkState.OFFLINE; l.caps=null; l.rgb.clear(); l.switches.clear()
                     }
+                    publish()
                 }
             } }
             launch { ble.adverts.collect { onAdvert(it) } }
@@ -133,6 +121,21 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             ble.start(this)
             mqtt.start(this)
         }
+    }
+
+    private suspend fun onMqttRx(rx: Rx, local: Boolean) {
+        val id=rx.source.lowercase()
+        if (!id.matches(Regex("[0-9a-f]{12}"))) return
+        val source=(if(local) "localmqtt:" else "mqtt:")+id
+        lock.withLock {
+            val l=links[id] ?: Link(id,source,"ESP32-${id.takeLast(4)}").also { links[id]=it }
+            l.address=source
+            l.localMqttRoute=local
+            l.mqttRoute=!local
+            byAddress[source]=id
+            if(l.state==LinkState.OFFLINE) l.state=LinkState.CONNECTING
+        }
+        onRx(Rx(rx.route,rx.bytes,source))
     }
 
     private suspend fun onAdvert(a:BleTransport.Advert) = lock.withLock {
@@ -188,7 +191,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     private suspend fun send(l:Link,type:Int,payload:ByteArray=byteArrayOf()):Boolean {
         val packet=ProtocolV2.encode(type,payload)
         if(l.localMqttRoute) return localMqtt.send(l.id,packet)
-        if(l.mqttRoute) return mqtt.send(packet)
+        if(l.mqttRoute) return mqtt.send(l.id,packet)
         if(!ble.isReady(l.address)) return false
         return ble.send(l.address,packet)
     }
