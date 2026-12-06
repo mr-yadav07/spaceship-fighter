@@ -11,10 +11,7 @@ data class FirmwareCandidate(
 data class FirmwareCloudConfig(
     val host: String = "",
     val port: String = "8883",
-    val userId: String = "",
-    val deviceId: String = "",
     val ownerKey: String = "",
-    val caCertificate: String = "",
     val wifiSsid: String = "",
     val wifiPassword: String = "",
 )
@@ -53,10 +50,8 @@ object FirmwareCodeGenerator {
         require(cloud.host.isBlank() || (cloudPort != null && cloudPort in 1..65535)) { "MQTT TLS port must be 1–65535." }
         val cloudEnabled = cloud.host.isNotBlank()
         val localEnabled = cloud.wifiSsid.isNotBlank()
-        if (cloudEnabled || localEnabled) require(cloud.userId.isNotBlank() && cloud.deviceId.matches(Regex("[A-Za-z0-9_-]{1,64}")) &&
-            cloud.ownerKey.isNotBlank() && cloud.wifiSsid.isNotBlank() &&
-            (!cloudEnabled || cloud.caCertificate.contains("BEGIN CERTIFICATE"))) {
-            "For local mode, enter Wi-Fi SSID, User ID, Device ID and Owner Key. VPS fallback also needs hostname and PEM CA certificate."
+        if (cloudEnabled || localEnabled) require(cloud.ownerKey.isNotBlank() && cloud.wifiSsid.isNotBlank()) {
+            "Enter ESP32 Wi-Fi SSID and Owner Key. VPS fallback also needs hostname and TLS port."
         }
         fun cpp(value: String): String = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "")
         return SOURCE.replace("@DEVICE@", safeName).replace("@CANDIDATES@", rows)
@@ -65,10 +60,7 @@ object FirmwareCodeGenerator {
             .replace("@LOCAL_ENABLED@", if (localEnabled) "true" else "false")
             .replace("@MQTT_HOST@", cpp(cloud.host.trim()))
             .replace("@MQTT_PORT@", if (cloudEnabled) cloudPort.toString() else "8883")
-            .replace("@MQTT_USER_ID@", cpp(cloud.userId.trim()))
-            .replace("@MQTT_DEVICE_ID@", cpp(cloud.deviceId.trim()))
             .replace("@MQTT_OWNER_KEY@", cpp(cloud.ownerKey.trim()))
-            .replace("@MQTT_CA@", cloud.caCertificate.trim())
             .replace("@WIFI_SSID@", cpp(cloud.wifiSsid.trim()))
             .replace("@WIFI_PASSWORD@", cpp(cloud.wifiPassword))
     }
@@ -97,10 +89,40 @@ static constexpr bool CLOUD_CONFIGURED = @CLOUD_ENABLED@;
 static constexpr bool LOCAL_CONFIGURED = @LOCAL_ENABLED@;
 static const char MQTT_HOST[] = "@MQTT_HOST@";
 static constexpr uint16_t MQTT_PORT = @MQTT_PORT@;
-static const char MQTT_USER_ID[] = "@MQTT_USER_ID@";
-static const char MQTT_DEVICE_ID[] = "@MQTT_DEVICE_ID@";
 static const char MQTT_OWNER_KEY[] = "@MQTT_OWNER_KEY@";
-static const char MQTT_ROOT_CA[] = R"PEM(@MQTT_CA@)PEM";
+// Let's Encrypt ISRG Root X1. VPS TLS certificate must chain to this CA.
+static const char MQTT_ROOT_CA[] = R"PEM(-----BEGIN CERTIFICATE-----
+MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
+TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh
+cmNoIEdyb3VwMRUwEwYDVQQDEwxJU1JHIFJvb3QgWDEwHhcNMTUwNjA0MTEwNDM4
+WhcNMzUwNjA0MTEwNDM4WjBPMQswCQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJu
+ZXQgU2VjdXJpdHkgUmVzZWFyY2ggR3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBY
+MTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAK3oJHP0FDfzm54rVygc
+h77ct984kIxuPOZXoHj3dcKi/vVqbvYATyjb3miGbESTtrFj/RQSa78f0uoxmyF+
+0TM8ukj13Xnfs7j/EvEhmkvBioZxaUpmZmyPfjxwv60pIgbz5MDmgK7iS4+3mX6U
+A5/TR5d8mUgjU+g4rk8Kb4Mu0UlXjIB0ttov0DiNewNwIRt18jA8+o+u3dpjq+sW
+T8KOEUt+zwvo/7V3LvSye0rgTBIlDHCNAymg4VMk7BPZ7hm/ELNKjD+Jo2FR3qyH
+B5T0Y3HsLuJvW5iB4YlcNHlsdu87kGJ55tukmi8mxdAQ4Q7e2RCOFvu396j3x+UC
+B5iPNgiV5+I3lg02dZ77DnKxHZu8A/lJBdiB3QW0KtZB6awBdpUKD9jf1b0SHzUv
+KBds0pjBqAlkd25HN7rOrFleaJ1/ctaJxQZBKT5ZPt0m9STJEadao0xAH0ahmbWn
+OlFuhjuefXKnEgV4We0+UXgVCwOPjdAvBbI+e0ocS3MFEvzG6uBQE3xDk3SzynTn
+jh8BCNAw1FtxNrQHusEwMFxIt4I7mKZ9YIqioymCzLq9gwQbooMDQaHWBfEbwrbw
+qHyGO0aoSCqI3Haadr8faqU9GY/rOPNk3sgrDQoo//fb4hVC1CLQJ13hef4Y53CI
+rU7m2Ys6xt0nUW7/vGT1M0NPAgMBAAGjQjBAMA4GA1UdDwEB/wQEAwIBBjAPBgNV
+HRMBAf8EBTADAQH/MB0GA1UdDgQWBBR5tFnme7bl5AFzgAiIyBpY9umbbjANBgkq
+hkiG9w0BAQsFAAOCAgEAVR9YqbyyqFDQDLHYGmkgJykIrGF1XIpu+ILlaS/V9lZL
+ubhzEFnTIZd+50xx+7LSYK05qAvqFyFWhfFQDlnrzuBZ6brJFe+GnY+EgPbk6ZGQ
+3BebYhtF8GaV0nxvwuo77x/Py9auJ/GpsMiu/X1+mvoiBOv/2X/qkSsisRcOj/KK
+NFtY2PwByVS5uCbMiogziUwthDyC3+6WVwW6LLv3xLfHTjuCvjHIInNzktHCgKQ5
+ORAzI4JMPJ+GslWYHb4phowim57iaztXOoJwTdwJx4nLCgdNbOhdjsnvzqvHu7Ur
+TkXWStAmzOVyyghqpZXjFaH3pO3JLF+l+/+sKAIuvtd7u+Nxe5AW0wdeRlN8NwdC
+jNPElpzVmbUq4JUagEiuTDkHzsxHpFKVK7q4+63SM1N95R1NbdWhscdCb+ZAJzVc
+oyi3B43njTOQ5yOf+1CceWxG1bQVs5ZufpsMljq4Ui0/1lvh+wjChP4kqKOJ2qxq
+4RgqsahDYVvTH9w7jXbyLeiNdd8XM2w9U/t7y0Ff/9yi0GE44Za4rF2LN9d11TPA
+mRGunUHBcnWEvgJBQl9nJEiU0Zsnvgc/ubhPgXRR4Xq37Z0j4r7g1SgEEzwxA57d
+emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
+-----END CERTIFICATE-----)PEM";
+static char MQTT_DEVICE_ID[13] = {};
 static const char WIFI_SSID[] = "@WIFI_SSID@";
 static const char WIFI_PASSWORD[] = "@WIFI_PASSWORD@";
 static WiFiClientSecure mqttTls;
@@ -319,7 +341,7 @@ static void serviceMqtt() {
     if (now-lastMqttAttempt<1500) return;
     lastMqttAttempt=now;
     String clientId=String("esp-")+MQTT_DEVICE_ID;
-    if (mqttClient->connect(clientId.c_str(),MQTT_USER_ID,MQTT_OWNER_KEY)) {
+    if (mqttClient->connect(clientId.c_str(),MQTT_OWNER_KEY,MQTT_OWNER_KEY)) {
       mqttClient->subscribe(MQTT_DOWN_TOPIC,1);
       wantCaps=true;
       wantStatus=true;
@@ -428,6 +450,8 @@ static void flushFeedback() {
 }
 void setup() {
   Serial.begin(115200);
+  snprintf(MQTT_DEVICE_ID,sizeof(MQTT_DEVICE_ID),"%012llx",
+    (unsigned long long)(ESP.getEfuseMac() & 0xFFFFFFFFFFFFULL));
   for (size_t i=0;i<CANDIDATE_COUNT;i++) {
     const Candidate& c=CANDIDATES[i];
     if (c.kind==SWITCH_KIND) { pinMode(c.pin,OUTPUT); states[i].switchOn=false; digitalWrite(c.pin,LOW); }
