@@ -360,33 +360,27 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     fun rescan() { hub.rescan(); msg("Searching for devices…") }
 
     data class CloudConfig(
-        val host: String = "", val port: String = "8883", val userId: String = "",
-        val deviceId: String = "", val ownerKey: String = "", val caCertificate: String = "",
+        val host: String = "", val port: String = "8883", val ownerKey: String = "",
     )
     fun cloudConfig(): CloudConfig = CloudConfig(
         cloudPrefs.getString("cloud_host", "").orEmpty(),
         cloudPrefs.getString("cloud_port", "8883").orEmpty(),
-        cloudPrefs.getString("cloud_user_id", "").orEmpty(),
-        cloudPrefs.getString("cloud_device_id", "").orEmpty(),
         cloudPrefs.getString("cloud_owner_key", "").orEmpty(),
-        cloudPrefs.getString("cloud_ca_certificate", "").orEmpty(),
     )
     fun saveCloudConfig(c: CloudConfig): Boolean {
-        val allBlank = c.host.isBlank() && c.userId.isBlank() && c.deviceId.isBlank() &&
-            c.ownerKey.isBlank() && c.caCertificate.isBlank()
+        val allBlank = c.host.isBlank() && c.ownerKey.isBlank()
         val port = c.port.toIntOrNull() ?: return false
         if (port !in 1..65535) return false
-        if (!allBlank && (c.userId.isBlank() || c.deviceId.isBlank() || c.ownerKey.isBlank() ||
-            (c.host.isNotBlank() && !c.caCertificate.contains("BEGIN CERTIFICATE")))) return false
+        if (!allBlank && c.ownerKey.isBlank()) return false
         cloudPrefs.edit()
             .putString("cloud_host", c.host.trim())
             .putString("cloud_port", port.toString())
-            .putString("cloud_user_id", c.userId.trim())
-            .putString("cloud_device_id", c.deviceId.trim())
             .putString("cloud_owner_key", c.ownerKey.trim())
-            .putString("cloud_ca_certificate", c.caCertificate.trim())
+            .remove("cloud_user_id")
+            .remove("cloud_device_id")
+            .remove("cloud_ca_certificate")
             .apply()
-        msg(if (allBlank) "Cloud broker configuration cleared" else "Cloud broker configuration saved")
+        msg(if (allBlank) "Cloud broker configuration cleared" else "Cloud configuration saved")
         hub.reconnectCloud()
         return true
     }
