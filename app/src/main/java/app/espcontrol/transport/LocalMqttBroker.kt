@@ -80,7 +80,7 @@ class LocalMqttBroker private constructor(private val context: Context) {
     fun send(deviceId: String, payload: ByteArray): Boolean {
         val client = clients[deviceId.lowercase()] ?: return false
         return runCatching {
-            val topic = "espcontrol/v2/${client.id}/down".toByteArray(Charsets.UTF_8)
+            val topic = "espcontrol/v2/${client.id.lowercase()}/down".toByteArray(Charsets.UTF_8)
             val body = ByteArrayOutputStreamCompat()
             body.writeShort(topic.size); body.write(topic)
             val packetId = packetIds.getAndUpdate { if (it >= 65535) 1 else it + 1 }
@@ -112,17 +112,17 @@ class LocalMqttBroker private constructor(private val context: Context) {
                 when (header ushr 4) {
                     1 -> {
                         val connect = parseConnect(body)
-                        val expectedUser = prefs.getString("cloud_user_id", "").orEmpty()
                         val expectedKey = prefs.getString("cloud_owner_key", "").orEmpty()
-                        val expectedId = prefs.getString("cloud_device_id", "").orEmpty()
-                        val valid = expectedUser.isNotBlank() && expectedKey.isNotBlank() &&
-                            expectedId.isNotBlank() && connect.user == expectedUser &&
-                            connect.password == expectedKey && connect.clientId == "esp-$expectedId"
+                        val deviceId = connect.clientId.removePrefix("esp-").lowercase()
+                        val valid = expectedKey.isNotBlank() &&
+                            connect.user == expectedKey && connect.password == expectedKey &&
+                            connect.clientId.startsWith("esp-") &&
+                            deviceId.matches(Regex("[0-9a-f]{12}"))
                         if (!valid) {
                             writePacket(output, 0x20, byteArrayOf(0, 5)); return
                         }
-                        registered = Client(expectedId, socket, output)
-                        clients.put(expectedId.lowercase(), registered!!)?.let { old ->
+                        registered = Client(deviceId, socket, output)
+                        clients.put(deviceId, registered!!)?.let { old ->
                             if (old.socket !== socket) runCatching { old.socket.close() }
                         }
                         connectedFlow.value = clients.keys.toSet()
@@ -137,7 +137,7 @@ class LocalMqttBroker private constructor(private val context: Context) {
                             val n = u16(body, p); p += 2
                             val topic = String(body, p, n, Charsets.UTF_8); p += n
                             val qos = body[p++].toInt() and 255
-                            val wanted = "espcontrol/v2/${c.id}/down"
+                            val wanted = "espcontrol/v2/${c.id.lowercase()}/down"
                             grants.add(if (topic == wanted && qos <= 1) 1.toByte() else 0x80.toByte())
                         }
                         val ack = byteArrayOf((id shr 8).toByte(), id.toByte()) + grants.toByteArray()
@@ -151,7 +151,7 @@ class LocalMqttBroker private constructor(private val context: Context) {
                         val qos = (header shr 1) and 3
                         var packetId = 0
                         if (qos > 0) { packetId = u16(body, p); p += 2 }
-                        val expected = "espcontrol/v2/${c.id}/up"
+                        val expected = "espcontrol/v2/${c.id.lowercase()}/up"
                         if (topic == expected && p <= body.size) {
                             rxFlow.tryEmit(Rx(RouteKind.MQTT, body.copyOfRange(p, body.size), "localmqtt:${c.id.lowercase()}"))
                         }
