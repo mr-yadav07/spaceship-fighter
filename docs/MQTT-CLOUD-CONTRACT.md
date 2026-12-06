@@ -29,7 +29,7 @@ For each ESP32:
 - Publish device status/events: `espcontrol/v2/<mac>/up`
 - Subscribe to commands: `espcontrol/v2/<mac>/down`
 
-The Android app subscribes to `espcontrol/v2/+/up` and publishes commands to the matching device's `down` topic.
+The Android app subscribes to `espcontrol/v2/+/up` and publishes commands to the matching device's `down` topic. ESP32 firmware announces its capabilities and current status at connection and every 10 seconds so an app can discover devices even if it connects to the broker later.
 
 ## Required VPS broker authorization
 
