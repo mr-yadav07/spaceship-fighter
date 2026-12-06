@@ -77,6 +77,13 @@ class LocalMqttBroker private constructor(private val context: Context) {
         clients[deviceId.lowercase()]?.let { runCatching { it.socket.close() } }
     }
 
+    /** Drop existing sessions after the app Owner Key changes. */
+    fun resetConnections() {
+        clients.values.toList().forEach { runCatching { it.socket.close() } }
+        clients.clear()
+        connectedFlow.value = emptySet()
+    }
+
     fun send(deviceId: String, payload: ByteArray): Boolean {
         val client = clients[deviceId.lowercase()] ?: return false
         return runCatching {
