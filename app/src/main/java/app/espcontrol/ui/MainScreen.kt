@@ -697,7 +697,6 @@ private fun ConfigTextArea(label: String, value: String, height: androidx.compos
 
 @Composable
 private fun SecuritySheet(vm: ControlViewModel, onClose: () -> Unit) {
-    var key by remember { mutableStateOf(vm.ownerKey()) }
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
@@ -706,15 +705,7 @@ private fun SecuritySheet(vm: ControlViewModel, onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             T("Owner Key", 17f, weight = FontWeight.SemiBold)
-            T("The MQTT Owner Key is configured in Connection Configuration > Cloud. This legacy BLE setting is not used by MQTT or BLE Protocol v2.", 12.5f, C.Muted)
-            androidx.compose.foundation.text.BasicTextField(
-                value = key, onValueChange = { key = it },
-                textStyle = androidx.compose.ui.text.TextStyle(color = C.Text, fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp)),
-                modifier = Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0E0F14)).border(1.dp, C.Line, RoundedCornerShape(12.dp)).padding(12.dp),
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                PillButton("Save", 90.dp, { vm.changeOwnerKey(key) }, primary = true)
-            }
+            T("Set the MQTT Owner Key in Connection Configuration > Cloud. Enter the same key in the ESP32 firmware generator. This legacy BLE key setting is no longer used.", 12.5f, C.Muted)
         }
     }
 }
