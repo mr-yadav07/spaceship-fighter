@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.withLock
 /** Device hub routes unchanged Protocol v2 frames over BLE or TLS MQTT. */
 class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore, private val store: DeviceStore) {
     private val appCtx = ctx.applicationContext
+    private val prefs = appCtx.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val ble = BleTransport(appCtx)
     private val mqtt = MqttTransport(appCtx)
