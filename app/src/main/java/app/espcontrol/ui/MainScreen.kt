@@ -617,10 +617,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
     val cloudInitial = remember { vm.cloudConfig() }
     var cloudHost by remember { mutableStateOf(cloudInitial.host) }
     var cloudPort by remember { mutableStateOf(cloudInitial.port) }
-    var cloudUserId by remember { mutableStateOf(cloudInitial.userId) }
-    var cloudDeviceId by remember { mutableStateOf(cloudInitial.deviceId) }
     var cloudOwnerKey by remember { mutableStateOf(cloudInitial.ownerKey) }
-    var cloudCa by remember { mutableStateOf(cloudInitial.caCertificate) }
     var error by remember { mutableStateOf("") }
 
     Box(Modifier.fillMaxSize()) {
@@ -643,15 +640,12 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             T("Legacy UDP fields (unused in v2)", 13f, C.Muted, weight = FontWeight.SemiBold)
             ConfigInput("App listen port", udpAppPort) { udpAppPort = it }
             ConfigInput("ESP device listen port", udpDevicePort) { udpDevicePort = it }
-            T("Local hotspot / VPS MQTT", 13f, C.Orange, weight = FontWeight.SemiBold)
-            T("Save User ID, Device ID and Owner Key for the phone broker. Leave VPS hostname and CA blank for local-only mode. If VPS is configured, ESP32 tries local MQTT first for 6 seconds, then switches to VPS TLS.", 11.5f, C.Muted)
-            ConfigInput("VPS hostname (optional)", cloudHost) { cloudHost = it }
-            ConfigInput("VPS MQTT TLS port", cloudPort) { cloudPort = it }
-            ConfigInput("User ID", cloudUserId) { cloudUserId = it }
-            ConfigInput("Device ID", cloudDeviceId) { cloudDeviceId = it }
+            T("Cloud", 13f, C.Orange, weight = FontWeight.SemiBold)
+            T("The app connects to your VPS using these settings. Enter the same Owner Key in the ESP32 firmware generator. For local hotspot MQTT, the app also uses this key to authenticate ESP32 devices.", 11.5f, C.Muted)
+            ConfigInput("VPS hostname (optional for local-only)", cloudHost) { cloudHost = it }
+            ConfigInput("MQTT TLS port", cloudPort) { cloudPort = it }
             ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it }
-            ConfigTextArea("VPS TLS Root CA certificate (optional for local)", cloudCa, 110.dp) { cloudCa = it }
-            T("Credentials are stored locally in app preferences. Keep the owner key and generated firmware private.", 10.5f, C.Warn)
+            T("The app verifies the VPS TLS certificate using Android's trusted certificate store.", 10.5f, C.Muted)
             if (error.isNotBlank()) T(error, 11f, C.Danger)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 PillButton("Save", 90.dp, {
@@ -660,9 +654,9 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
                         "ble_prefix" to prefix, "relay_host" to relayHost, "relay_port" to relayPort, "udp_app_port" to udpAppPort, "udp_device_port" to udpDevicePort,
                     ))
                     val cloudOk = vm.saveCloudConfig(ControlViewModel.CloudConfig(
-                        cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa
+                        cloudHost, cloudPort, cloudOwnerKey
                     ))
-                    error = if (bleOk && cloudOk) "" else "For local MQTT, enter User ID, Device ID and Owner Key. For VPS, also enter hostname and PEM CA certificate."
+                    error = if (bleOk && cloudOk) "" else "Enter an Owner Key; add a VPS hostname to enable the app's cloud connection."
                 }, primary = true)
             }
         }
@@ -795,13 +789,10 @@ private fun EffectsSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) 
 @Composable
 private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val cloudInitial = remember { vm.cloudConfig() }
-    var cloudHost by remember { mutableStateOf(cloudInitial.host) }
-    var cloudPort by remember { mutableStateOf(cloudInitial.port) }
-    var cloudUserId by remember { mutableStateOf(cloudInitial.userId) }
-    var cloudDeviceId by remember { mutableStateOf(cloudInitial.deviceId) }
-    var cloudOwnerKey by remember { mutableStateOf(cloudInitial.ownerKey) }
-    var cloudCa by remember { mutableStateOf(cloudInitial.caCertificate) }
+    // Firmware connection settings are independent from the app's Cloud connection settings.
+    var cloudHost by remember { mutableStateOf("") }
+    var cloudPort by remember { mutableStateOf("8883") }
+    var cloudOwnerKey by remember { mutableStateOf("") }
     var wifiSsid by remember { mutableStateOf("") }
     var wifiPassword by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf("ESP32") }
@@ -823,22 +814,14 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             T("Firmware generator",17f,weight=FontWeight.SemiBold)
             T("Create candidates one by one. Choose RGB or Switch, assign its GPIO, and set LED count for RGB candidates.",11.5f,C.Muted)
             ConfigInput("ESP32 display name",deviceName){deviceName=it; generated=""}
-            T("Local Wi-Fi / VPS MQTT configuration",12f,C.Orange,FontWeight.SemiBold)
-            T("Enter Wi-Fi credentials for hotspot mode. Leave VPS hostname empty for local-only MQTT; add VPS details to enable cloud fallback.",10.5f,C.Muted)
-            ConfigInput("VPS hostname", cloudHost) { cloudHost = it; generated = "" }
+            T("ESP32 network configuration",12f,C.Orange,FontWeight.SemiBold)
+            T("These settings are embedded in this ESP32 firmware only. Enter the VPS hostname and TLS port, phone-hotspot Wi-Fi credentials, and the Owner Key shared with the app.",10.5f,C.Muted)
+            ConfigInput("VPS hostname (blank for local-only)", cloudHost) { cloudHost = it; generated = "" }
             ConfigInput("MQTT TLS port", cloudPort) { cloudPort = it; generated = "" }
             ConfigInput("ESP32 Wi-Fi SSID", wifiSsid) { wifiSsid = it; generated = "" }
             ConfigInput("ESP32 Wi-Fi password", wifiPassword) { wifiPassword = it; generated = "" }
-            ConfigInput("User ID", cloudUserId) { cloudUserId = it; generated = "" }
-            ConfigInput("Device ID", cloudDeviceId) { cloudDeviceId = it; generated = "" }
             ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it; generated = "" }
-            ConfigTextArea("TLS Root CA certificate (PEM)", cloudCa, 100.dp) { cloudCa = it; generated = "" }
-            PillButton("Save MQTT credentials to app", 210.dp, {
-                val ok = vm.saveCloudConfig(ControlViewModel.CloudConfig(
-                    cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa
-                ))
-                error = if (ok) "" else "Complete all VPS fields and provide a PEM CA certificate."
-            })
+            T("Device ID is generated automatically from the ESP32 hardware MAC. TLS Root CA is embedded in the generated firmware.",10.5f,C.Muted)
             T("Enable the phone hotspot and use its SSID/password here. ESP32 connects to the phone gateway at port 1883; if local MQTT is unavailable for 6 seconds it switches to VPS TLS when configured. Without Wi-Fi credentials it uses BLE. Install PubSubClient, NimBLE-Arduino 2.x and Adafruit NeoPixel.",10.5f,C.Warn)
             T("Preset effects included in this firmware",11.5f,C.Muted,FontWeight.SemiBold)
             listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase").forEach { (id, name) ->
@@ -863,7 +846,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
                 PillButton("Generate code",150.dp,{
                     val result=runCatching { FirmwareCodeGenerator.generate(
                         deviceName, candidates, enabledEffects,
-                        FirmwareCloudConfig(cloudHost, cloudPort, cloudUserId, cloudDeviceId, cloudOwnerKey, cloudCa, wifiSsid, wifiPassword)
+                        FirmwareCloudConfig(cloudHost, cloudPort, cloudOwnerKey, wifiSsid, wifiPassword)
                     ) }
                     generated=result.getOrNull().orEmpty()
                     error=result.exceptionOrNull()?.message.orEmpty()
