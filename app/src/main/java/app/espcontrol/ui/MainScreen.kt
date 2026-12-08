@@ -351,21 +351,21 @@ private fun WaterLevelPage(s: UiState, vm: ControlViewModel) {
                     T("TANK", 10f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column { T("MOTOR STATUS", 9f, C.Muted, FontWeight.SemiBold); T(if (water.motorOn) "RUNNING" else "STOPPED", 13f, if (water.motorOn) C.Green else C.Muted, FontWeight.Bold) }
-                Column(horizontalAlignment = Alignment.End) { T("EST. TIME LEFT", 9f, C.Muted, FontWeight.SemiBold); T(formatDuration(water.remainingFillSeconds), 13f, C.Text, FontWeight.SemiBold) }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WaterActionButton("MOTOR ON", connected, { vm.setMotor(true) }, primary = true, modifier = Modifier.weight(1f))
-                WaterActionButton("MOTOR OFF", connected, { vm.setMotor(false) }, modifier = Modifier.weight(1f))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column { T("LAST START", 9f, C.Muted); T(if (water.lastMotorOnAgoSeconds == 0xFFFFFFFFL) "—" else formatDuration(water.lastMotorOnAgoSeconds) + " ago", 11f, C.Text) }
-                Column(horizontalAlignment = Alignment.End) { T("CURRENT RUN", 9f, C.Muted); T(formatDuration(water.motorRuntimeSeconds), 11f, C.Text) }
-            }
-            WaterActionButton("REFRESH TELEMETRY", connected, { vm.refreshWaterLevel() })
-            T("Motor state is read from ESP32 feedback. A command never changes the displayed state by itself.", 9f, C.Muted)
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column { T("MOTOR STATUS", 9f, C.Muted, FontWeight.SemiBold); T(if (water == null) "UNKNOWN" else if (water.motorOn) "RUNNING" else "STOPPED", 13f, if (water?.motorOn == true) C.Green else C.Muted, FontWeight.Bold) }
+            Column(horizontalAlignment = Alignment.End) { T("EST. TIME LEFT", 9f, C.Muted, FontWeight.SemiBold); T(water?.let { formatDuration(it.remainingFillSeconds) } ?: "—", 13f, C.Text, FontWeight.SemiBold) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WaterActionButton("MOTOR ON", connected && water != null, { vm.setMotor(true) }, primary = true, modifier = Modifier.weight(1f))
+            WaterActionButton("MOTOR OFF", connected && water != null, { vm.setMotor(false) }, modifier = Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column { T("LAST START", 9f, C.Muted); T(water?.let { if (it.lastMotorOnAgoSeconds == 0xFFFFFFFFL) "—" else formatDuration(it.lastMotorOnAgoSeconds) + " ago" } ?: "—", 11f, C.Text) }
+            Column(horizontalAlignment = Alignment.End) { T("CURRENT RUN", 9f, C.Muted); T(water?.let { formatDuration(it.motorRuntimeSeconds) } ?: "—", 11f, C.Text) }
+        }
+        WaterActionButton("REFRESH TELEMETRY", connected, { vm.refreshWaterLevel() })
+        T("Motor commands are enabled only for a connected controller with valid telemetry. Actual state always comes from ESP32 feedback.", 9f, C.Muted)
     }
 }
 
