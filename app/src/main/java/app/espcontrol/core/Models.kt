@@ -27,6 +27,14 @@ data class RgbState(
     val effectActive: Boolean = false,
 )
 
+data class WaterLevelState(
+    val levelPercent: Int = 0,
+    val motorOn: Boolean = false,
+    val lastMotorOnAgoSeconds: Long = 0,
+    val motorRuntimeSeconds: Long = 0,
+    val remainingFillSeconds: Long = 0,
+)
+
 data class DeviceInfo(
     val id: String,
     val name: String,
@@ -40,6 +48,7 @@ data class DeviceInfo(
     val rgbStates: Map<Int, RgbState>,
     val onOffStates: Map<Int, Boolean>,
     val lastError: String?,
+    val waterLevel: WaterLevelState? = null,
 )
 
 object Hex {
