@@ -29,10 +29,12 @@ Receivers validate magic, version, exact frame length, message type, payload bou
 - `0x10 SWITCH_SET` App -> ESP
 - `0x11 RGB_SET` App -> ESP
 - `0x12 EFFECT_SET` App -> ESP
+- `0x14 MOTOR_SET` App -> ESP (water-level manual motor request; one-byte payload)
 - `0x13 RGB_TRANSITION` App -> ESP (target RGB + duration + common start delay)
 - `0x20 UPDATE` ESP -> App (delta only)
 - `0x21 STATUS_REQUEST` App -> ESP
-- `0x22 STATUS` ESP -> App (complete snapshot)
+- `0x22 STATUS` ESP -> App (complete RGB/switch snapshot)
+- `0x23 WATER_LEVEL` ESP -> App (water-level telemetry; 14-byte payload)
 
 ## CAPS payload
 `deviceNameLen:u8, deviceName:utf8, candidateCount:u8, candidates...`
@@ -64,3 +66,20 @@ UPDATE contains only values that have actually been applied and changed. STATUS 
 - Validate the complete batch before applying any entry. Malformed frames, unknown IDs, invalid booleans and unsupported effects are rejected safely. Never write an unconfigured GPIO from a packet.
 - RGB strip/matrix layout, LED count, GPIO mapping, effect implementation and hardware drivers are firmware configuration. The app never assumes physical GPIO mappings.
 - This v2 baseline has no application-layer authentication/encryption. BLE link security can be configured separately; do not claim app-level encryption.
+
+## Water-level extension (additive)
+
+The Water Level Controller is documented in detail in [WATER-LEVEL-CONTROLLER.md](WATER-LEVEL-CONTROLLER.md). This extension does not alter any existing RGB, switch, effect, CAPS, UPDATE, or STATUS payload.
+
+- MOTOR_SET (`0x14`): exactly one byte, `0=OFF` request or `1=ON` request.
+- WATER_LEVEL (`0x23`): exactly 14 bytes:
+  - offset 0: `levelPercent:u8` (0–100)
+  - offset 1: `motorOn:u8` (0=OFF, 1=ON; actual state)
+  - offset 2: `lastMotorOnAgoSeconds:u32` (LE)
+  - offset 6: `motorRuntimeSeconds:u32` (LE)
+  - offset 10: `remainingFillSeconds:u32` (LE, estimated by ESP32)
+  - `0xFFFFFFFF` represents an unavailable time value.
+- The app sends only a request. It must not optimistically update motor state. The ESP32 publishes WATER_LEVEL after applying/refusing a request and as periodic/current telemetry.
+- STATUS_REQUEST must also cause compatible water-level firmware to publish a current WATER_LEVEL frame. The existing STATUS response remains unchanged.
+- The same complete frame bytes are used on BLE and MQTT.
+- Firmware retains responsibility for motor interlocks, overflow/dry-run protection, sensor faults and fill-time calculation.
