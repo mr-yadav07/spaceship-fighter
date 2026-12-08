@@ -69,7 +69,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
                 lock.withLock {
                     val onlineIds = ids.map { it.lowercase() }.toSet()
                     links.values.filter { it.localMqttRoute && it.id !in onlineIds }.forEach { l ->
-                        l.state=LinkState.OFFLINE; l.caps=null; l.rgb.clear(); l.switches.clear()
+                        l.state=LinkState.OFFLINE; l.caps=null; l.waterLevel=null; l.rgb.clear(); l.switches.clear()
                     }
                     ids.forEach { rawId ->
                         val id=rawId.lowercase()
@@ -114,7 +114,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
                             l.state=LinkState.ONLINE
                             send(l,ProtocolV2.CAPS_REQUEST)
                             send(l,ProtocolV2.STATUS_REQUEST)
-                        } else if(l.address !in ready && l.state==LinkState.ONLINE) { l.state=LinkState.OFFLINE; l.caps=null; l.rgb.clear(); l.switches.clear(); l.lastError=null }
+                        } else if(l.address !in ready && l.state==LinkState.ONLINE) { l.state=LinkState.OFFLINE; l.caps=null; l.waterLevel=null; l.rgb.clear(); l.switches.clear(); l.lastError=null }
                     }
                     publish()
                 }
@@ -246,13 +246,13 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         lock.withLock {
             val l=links[id.lowercase()] ?: return@withLock
             if(l.state==LinkState.ONLINE || l.state==LinkState.CONNECTING) return@withLock
-            l.state=LinkState.CONNECTING; l.caps=null; l.rgb.clear(); l.switches.clear(); l.lastError=null; publish()
+            l.state=LinkState.CONNECTING; l.caps=null; l.waterLevel=null; l.rgb.clear(); l.switches.clear(); l.lastError=null; publish()
             if(l.localMqttRoute) localMqtt.start() else if(l.mqttRoute) mqtt.reconnect() else ble.connect(l.address)
         }
     } }
     fun disconnect(id:String) { scope.launch {
         lock.withLock { links[id.lowercase()]?.let {
-            it.state=LinkState.OFFLINE; it.caps=null; it.rgb.clear(); it.switches.clear()
+            it.state=LinkState.OFFLINE; it.caps=null; it.waterLevel=null; it.rgb.clear(); it.switches.clear()
             if(it.localMqttRoute) localMqtt.disconnect(it.id) else if(it.mqttRoute) mqtt.stop() else ble.disconnect(it.address)
             publish()
         } }
