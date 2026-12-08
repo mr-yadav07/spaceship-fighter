@@ -960,7 +960,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             ConfigInput("ESP32 Wi-Fi password", wifiPassword) { wifiPassword = it; generated = "" }
             ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it; generated = "" }
             T("Device ID is generated automatically from the ESP32 hardware MAC. TLS Root CA is embedded in the generated firmware.",10.5f,C.Muted)
-            T("Enable the phone hotspot and use its SSID/password here. ESP32 connects to the phone gateway at port 1883; if local MQTT is unavailable for 6 seconds it switches to VPS TLS when configured. Without Wi-Fi credentials it uses BLE. Install PubSubClient, NimBLE-Arduino 2.x and Adafruit NeoPixel.",10.5f,C.Warn)
+            T("Enable the phone hotspot and use its SSID/password here. ESP32 connects to the phone gateway at port 1883; if local MQTT is unavailable for 6 seconds it switches to VPS TLS when configured. Without Wi-Fi credentials it uses BLE. Use the ESP32 Arduino Core built-in BLE API (BLE.h); no separate BLE library is required. Install PubSubClient and Adafruit NeoPixel.",10.5f,C.Warn)
             T("Preset effects included in this firmware",11.5f,C.Muted,FontWeight.SemiBold)
             listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase").forEach { (id, name) ->
                 PillButton(if (id in enabledEffects) "✓ $name" else "＋ $name", 138.dp, {
@@ -993,7 +993,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             if(error.isNotBlank()) T(error,11f,C.Danger)
             if(generated.isNotBlank()) {
                 T("Generated upload-ready sketch",12f,C.Orange,FontWeight.SemiBold)
-                T("Use the Copy button for the complete source. Install NimBLE-Arduino 2.x, Adafruit NeoPixel and PubSubClient; select ESP32 Dev Module, then upload.",11f,C.Muted)
+                T("Use the Copy button for the complete source. No separate BLE library is required: BLE is built into the selected ESP32 Arduino Core. Install Adafruit NeoPixel and PubSubClient; select ESP32 Dev Module, then upload.",11f,C.Muted)
                 PillButton("Copy complete firmware code",230.dp,{
                     clipboard.setText(androidx.compose.ui.text.AnnotatedString(generated))
                 },primary=true)
