@@ -24,7 +24,7 @@ The Android app only sends a manual motor request and displays telemetry reporte
 | `ProtocolV2.kt` | Binary frame IDs, motor command encoding, telemetry parsing |
 | `Models.kt` | Immutable `WaterLevelState` exposed on `DeviceInfo` |
 | `DeviceHub.kt` | Route motor command through the connected device's active BLE/MQTT transport; accept telemetry |
-| `ControlViewModel.kt` | Select live telemetry source and expose UI actions/state |
+| `ControlViewModel.kt` | Persist the selected water-controller device and expose discovery/connection/control actions |
 | `MainScreen.kt` | Page 2 tank display, motor status, controls and time values |
 | `BleTransport.kt` / MQTT transports | Carry the unchanged binary Protocol V2 frames |
  
@@ -94,14 +94,17 @@ A command does not update the displayed motor state. Only a valid WATER_LEVEL fr
 
 - Horizontal swipe moves between Page 1 (RGB) and Page 2 (Water Level Controller); bottom page indicators also switch pages.
 - Page 1's RGB layout and controls are not to be redesigned as part of this feature.
+- Page 2 lists discovered/paired ESP32 devices even while disconnected, lets the user select a motor controller, scan, connect, disconnect, or forget it.
+- The selected device is persisted across app restarts. A connected device is recognized as a water controller only after it sends valid WATER_LEVEL telemetry.
 - Page 2 displays tank percentage and a proportional tank fill visual.
 - Page 2 displays actual motor state, last motor start age, current motor runtime, and remaining fill estimate.
 - Manual ON/OFF buttons send MOTOR_SET requests to the selected live water-level controller.
 - Sending a command must not optimistically change the displayed motor status.
+- Device discovery and selection remain available without a connection. Motor controls remain visible but disabled until the selected device is connected and has supplied valid water-level telemetry.
 - If no live water-level telemetry is available, show an unavailable state rather than zero or demo/fabricated values.
 - Refresh requests the existing STATUS_REQUEST; it does not fabricate telemetry.
 
-The current UI model selects a connected device that has supplied water-level telemetry. If the product later supports multiple water-level controllers simultaneously, add an explicit device selector rather than silently controlling an arbitrary device.
+The UI uses an explicit, persisted device selection. The user can choose a discovered ESP32 before connecting; after connection, valid WATER_LEVEL telemetry confirms that it implements the water-controller contract. The app never silently switches to another device.
 
 ## Firmware implementation contract
 
