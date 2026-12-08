@@ -9,6 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,6 +71,7 @@ fun MainScreen(vm: ControlViewModel) {
     var sheetOrigin by remember { mutableStateOf(Panel.NONE) }
     var panelOriginInfo by remember { mutableStateOf(false) }
     var revolverUi by remember { mutableStateOf(1) }
+    var activePage by remember { mutableStateOf(0) }
     var selectedTheme by remember { mutableStateOf("Dark") }
     var switchPowerUp by remember { mutableStateOf("Last") }
     var switchMode by remember { mutableStateOf("Toggle") }
@@ -108,7 +111,14 @@ fun MainScreen(vm: ControlViewModel) {
     val centerSw = centerItem(s.swItems)
 
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(Color.Transparent),
+        Modifier.fillMaxSize().background(Color.Transparent).pointerInput(activePage) {
+            var drag = 0f
+            detectHorizontalDragGestures(
+                onHorizontalDrag = { _, amount -> drag += amount },
+                onDragEnd = { if (drag < -55f) activePage = 1 else if (drag > 55f) activePage = 0; drag = 0f },
+                onDragCancel = { drag = 0f },
+            )
+        },
         contentAlignment = Alignment.Center,
     ) {
         val canvasScale = minOf(1f, maxWidth / 390.dp, maxHeight / 844.dp)
@@ -120,6 +130,7 @@ fun MainScreen(vm: ControlViewModel) {
                 .background(Brush.verticalGradient(when (selectedTheme) { "Light" -> listOf(Color(0xFFE9EBF2), Color(0xFFD4D8E3)); "AMOLED" -> listOf(Color.Black, Color.Black); else -> listOf(C.Bg1, C.Bg2) }))
                 .clip(RoundedCornerShape(0.dp)),
         ) {
+        if (activePage == 0) {
         Box(Modifier.fillMaxSize().blur(if (sheet != Sheet.NONE || infoOpen) 9.dp else 0.dp)) {
         // glow behind the disc
         Box(
@@ -158,6 +169,16 @@ fun MainScreen(vm: ControlViewModel) {
 
         ActionRow(18.dp, 676.dp, "RGB", s.rgbSyncActive, s.rgbItems.isNotEmpty() && s.selRgb.size == s.rgbItems.size, { vm.syncRgb() }, { vm.toggleSelectAll(true) }, { vm.togglePower() })
         ActionRow(18.dp, 722.dp, "Switches", s.switchSyncActive, s.swItems.isNotEmpty() && s.selSw.size == s.swItems.size, { vm.syncSwitches(centerSw) }, { vm.toggleSelectAll(false) }, { vm.powerSwitches() })
+        }
+        } else {
+            WaterLevelPage(s, vm)
+        }
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(0, 1).forEach { page ->
+                Box(Modifier.size(if (activePage == page) 20.dp else 7.dp, 7.dp).clip(CircleShape)
+                    .background(if (activePage == page) C.Accent else C.Muted.copy(alpha = 0.55f))
+                    .clickable { activePage = page })
+            }
         }
 
         if (panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
@@ -240,6 +261,57 @@ fun MainScreen(vm: ControlViewModel) {
         }
         }
     }
+}
+
+@Composable
+private fun WaterLevelPage(s: UiState, vm: ControlViewModel) {
+    val water = s.waterLevel
+    Column(
+        Modifier.fillMaxSize().padding(start = 54.dp, end = 24.dp, top = 40.dp, bottom = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        T("WATER LEVEL CONTROLLER", 13f, C.Muted, FontWeight.SemiBold)
+        if (water == null) {
+            Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp))
+                .background(C.Card).border(1.dp,C.Line,RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    T("NO LIVE TELEMETRY", 14f, C.Warn, FontWeight.SemiBold)
+                    T("Connect an ESP32 water-level controller", 11f, C.Muted)
+                    PillButton("Refresh status", 150.dp, { vm.refreshWaterLevel() }, primary = true)
+                }
+            }
+        } else {
+            T("${water.levelPercent}%", 34f, C.Text, FontWeight.Bold)
+            Box(Modifier.width(184.dp).height(270.dp).clip(RoundedCornerShape(26.dp))
+                .background(Color(0xFF111B2B)).border(2.dp,C.Line,RoundedCornerShape(26.dp)), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight(water.levelPercent.coerceIn(0,100)/100f)
+                    .background(Color(0xFF168FC4)))
+                T("TANK", 12f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column { T("MOTOR",10f,C.Muted,FontWeight.SemiBold); T(if(water.motorOn) "RUNNING" else "STOPPED",15f,if(water.motorOn) C.Green else C.Muted,FontWeight.Bold) }
+                Column(horizontalAlignment = Alignment.End) { T("EST. TIME LEFT",10f,C.Muted,FontWeight.SemiBold); T(formatDuration(water.remainingFillSeconds),15f,C.Text,FontWeight.SemiBold) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton("MOTOR ON", 126.dp, { vm.setMotor(true) }, primary = true)
+                PillButton("MOTOR OFF", 126.dp, { vm.setMotor(false) })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column { T("LAST START",10f,C.Muted); T(formatDuration(water.lastMotorOnAgoSeconds)+" ago",12f,C.Text) }
+                Column(horizontalAlignment = Alignment.End) { T("CURRENT RUN",10f,C.Muted); T(formatDuration(water.motorRuntimeSeconds),12f,C.Text) }
+            }
+            T("Motor status updates only from ESP32 telemetry. Commands do not change the displayed motor state.",10f,C.Muted)
+            PillButton("Refresh status", 150.dp, { vm.refreshWaterLevel() })
+        }
+    }
+}
+
+private fun formatDuration(seconds: Long): String {
+    if (seconds <= 0L) return if (seconds == 0L) "0 min" else "--"
+    val hours = seconds / 3600
+    val minutes = (seconds % 3600) / 60
+    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }
 
 /** No rotation tracked here (that lives inside Revolver); Sync targets the first selected switch, or the first switch. */
