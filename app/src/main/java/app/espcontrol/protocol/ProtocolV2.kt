@@ -15,6 +15,8 @@ object ProtocolV2 {
     const val UPDATE = 0x20
     const val STATUS_REQUEST = 0x21
     const val STATUS = 0x22
+    const val MOTOR_SET = 0x14
+    const val WATER_LEVEL = 0x23
     const val SWITCH = 1
     const val RGB = 2
     const val EFFECT = 3
@@ -23,6 +25,10 @@ object ProtocolV2 {
     private const val VERSION = 2
 
     data class Frame(val type: Int, val payload: ByteArray)
+    data class WaterLevelTelemetry(
+        val levelPercent: Int, val motorOn: Boolean, val lastMotorOnAgoSeconds: Long,
+        val motorRuntimeSeconds: Long, val remainingFillSeconds: Long,
+    )
     sealed class StateEntry {
         data class Switch(val id: Int, val on: Boolean) : StateEntry()
         data class Rgb(val id: Int, val r: Int, val g: Int, val b: Int, val brightness: Int, val on: Boolean) : StateEntry()
@@ -41,7 +47,7 @@ object ProtocolV2 {
         val n = (bytes[4].toInt() and 255) or ((bytes[5].toInt() and 255) shl 8)
         if (n != bytes.size - 6) return null
         val type = bytes[3].toInt() and 255
-        if (type !in setOf(CAPS, UPDATE, STATUS)) return null
+        if (type !in setOf(CAPS, UPDATE, STATUS, WATER_LEVEL)) return null
         return Frame(type, bytes.copyOfRange(6, bytes.size))
     }
 
@@ -85,6 +91,16 @@ object ProtocolV2 {
         require(i==p.size)
         result
     }.getOrNull()
+
+    fun parseWaterLevel(p: ByteArray): WaterLevelTelemetry? = runCatching {
+        require(p.size == 14)
+        fun u(i: Int) = p[i].toInt() and 255
+        fun u32(i: Int): Long = (u(i).toLong() or (u(i+1).toLong() shl 8) or (u(i+2).toLong() shl 16) or (u(i+3).toLong() shl 24))
+        require(u(0) <= 100 && u(1) <= 1)
+        WaterLevelTelemetry(u(0), u(1) == 1, u32(2), u32(6), u32(10))
+    }.getOrNull()
+
+    fun motor(on: Boolean) = byteArrayOf(if (on) 1 else 0)
 
     fun switches(values: List<Pair<Int,Boolean>>) = byteArrayOf(values.size.toByte()) +
         values.flatMap { listOf(it.first.toByte(), (if(it.second) 1 else 0).toByte()) }.toByteArray()
