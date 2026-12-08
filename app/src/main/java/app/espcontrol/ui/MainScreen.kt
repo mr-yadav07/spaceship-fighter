@@ -303,7 +303,7 @@ private fun WaterLevelPage(s: UiState, vm: ControlViewModel) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         T(device.name, 12f, C.Text, FontWeight.SemiBold)
-                        T("$status · \${device.availableRoutes.joinToString(" / ") { it.name }}", 9.5f, if (device.state == LinkState.ONLINE) C.Green else C.Muted)
+                        T("$status · ${device.availableRoutes.joinToString(" / ") { it.name }}", 9.5f, if (device.state == LinkState.ONLINE) C.Green else C.Muted)
                         if (device.waterLevel != null) T("Water controller detected", 9f, C.Green)
                         else if (selected && device.state == LinkState.ONLINE) T("Waiting for water telemetry", 9f, C.Warn)
                     }
@@ -341,7 +341,7 @@ private fun WaterLevelPage(s: UiState, vm: ControlViewModel) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     T("TANK LEVEL", 9f, C.Muted, FontWeight.SemiBold)
-                    T("\${water.levelPercent}%", 27f, C.Text, FontWeight.Bold)
+                    T("${water.levelPercent}%", 27f, C.Text, FontWeight.Bold)
                 }
                 Box(Modifier.width(104.dp).height(150.dp).clip(RoundedCornerShape(18.dp))
                     .background(Color(0xFF111B2B)).border(2.dp, C.Line, RoundedCornerShape(18.dp)),
