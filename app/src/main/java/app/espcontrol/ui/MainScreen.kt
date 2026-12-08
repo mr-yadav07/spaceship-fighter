@@ -346,7 +346,7 @@ private fun WaterLevelPage(s: UiState, vm: ControlViewModel) {
                 Box(Modifier.width(104.dp).height(150.dp).clip(RoundedCornerShape(18.dp))
                     .background(Color(0xFF111B2B)).border(2.dp, C.Line, RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(water.levelPercent.coerceIn(0,100) / 100f)
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(water.levelPercent.coerceIn(0,100).toFloat() / 100f)
                         .background(Brush.verticalGradient(listOf(Color(0xFF37C7F4), Color(0xFF0874B8)))))
                     T("TANK", 10f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
                 }
