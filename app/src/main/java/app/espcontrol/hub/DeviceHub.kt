@@ -89,7 +89,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             launch { mqtt.connected.collect { online ->
                 if (!online) lock.withLock {
                     links.values.filter { it.mqttRoute }.forEach { l ->
-                        l.state=LinkState.OFFLINE; l.caps=null; l.rgb.clear(); l.switches.clear()
+                        l.state=LinkState.OFFLINE; l.caps=null; l.waterLevel=null; l.rgb.clear(); l.switches.clear()
                     }
                     publish()
                 }
