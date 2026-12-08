@@ -6,6 +6,7 @@ import app.espcontrol.core.DeviceInfo
 import app.espcontrol.core.Hex
 import app.espcontrol.core.LinkState
 import app.espcontrol.core.RgbState
+import app.espcontrol.core.WaterLevelState
 import app.espcontrol.core.RouteKind
 import app.espcontrol.data.DeviceStore
 import app.espcontrol.data.PairedDevice
@@ -52,7 +53,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
 
     private data class Link(
         val id:String, var address:String, var name:String, var state:LinkState=LinkState.OFFLINE,
-        var paired:Boolean=false, var caps:Capabilities?=null, val rgb:HashMap<Int,RgbState> = hashMapOf(),
+        var paired:Boolean=false, var caps:Capabilities?=null, var waterLevel:WaterLevelState?=null, val rgb:HashMap<Int,RgbState> = hashMapOf(),
         val switches:HashMap<Int,Boolean> = hashMapOf(), var lastError:String?=null,
         val pending:HashMap<String,ByteArray> = hashMapOf(), var sendJob:Job? = null, var mqttRoute:Boolean=false, var localMqttRoute:Boolean=false
     )
@@ -153,6 +154,10 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         val l=links[id] ?: return@withLock
         val f=ProtocolV2.decode(rx.bytes) ?: return@withLock
         when(f.type) {
+            ProtocolV2.WATER_LEVEL -> {
+                val state = ProtocolV2.parseWaterLevel(f.payload) ?: run { l.lastError="Invalid water-level telemetry"; publish(); return@withLock }
+                l.waterLevel = WaterLevelState(state.levelPercent,state.motorOn,state.lastMotorOnAgoSeconds,state.motorRuntimeSeconds,state.remainingFillSeconds)
+            }
             ProtocolV2.CAPS -> {
                 val caps=ProtocolV2.parseCaps(f.payload) ?: run { l.lastError="Invalid capabilities packet"; publish(); return@withLock }
                 l.caps=caps
@@ -182,7 +187,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             DeviceInfo(l.id,l.name,0,false,l.paired,l.state,
                 if(l.mqttRoute || l.localMqttRoute) setOf(RouteKind.MQTT) else if(l.address.isNotBlank()) setOf(RouteKind.BLE) else emptySet(),
                 if(l.state==LinkState.ONLINE) if(l.mqttRoute || l.localMqttRoute) RouteKind.MQTT else RouteKind.BLE else null,l.caps,
-                HashMap(l.rgb),HashMap(l.switches),l.lastError)
+                HashMap(l.rgb),HashMap(l.switches),l.lastError,l.waterLevel)
         }.sortedWith(compareByDescending<DeviceInfo>{it.paired}.thenBy{it.name})
     }
 
@@ -304,6 +309,14 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             l.switches[out]=on
             queue(l,"switch:$out",byteArrayOf(ProtocolV2.SWITCH_SET.toByte())+ProtocolV2.switches(listOf(out to on)))
             publish()
+        }
+    } }
+    fun setMotor(id:String,on:Boolean) { scope.launch {
+        lock.withLock {
+            val l=links[id.lowercase()] ?: return@withLock
+            if(l.state!=LinkState.ONLINE) return@withLock
+            val packet=byteArrayOf(ProtocolV2.MOTOR_SET.toByte())+ProtocolV2.motor(on)
+            queue(l,"water-motor",packet)
         }
     } }
     fun getStatus(id:String) { scope.launch { lock.withLock { links[id.lowercase()]?.let { send(it,ProtocolV2.STATUS_REQUEST) } } } }
