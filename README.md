@@ -22,6 +22,9 @@ These settings are stored locally and can be changed without rebuilding the APK.
 - Android/firmware contract: [docs/ESPControl-BLE-Protocol-v2.md](docs/ESPControl-BLE-Protocol-v2.md)
 - Universal ESP32 firmware: [firmware/esp32-universal-ble](firmware/esp32-universal-ble)
 - Firmware build: PlatformIO; GitHub Actions runs the ESP32 Firmware workflow.
+- Firmware platform: latest stable PlatformIO Espressif32 9.x with Arduino-ESP32 Core 4.x.
+- BLE: ESP32 Core's built-in stack-agnostic API (`<BLE.h>`); no external NimBLE-Arduino library is installed or required.
+- Additional firmware libraries: Adafruit NeoPixel and PubSubClient.
 
 The app discovers each device's switch/RGB candidates and effect catalogue from CAPS. Candidate IDs are local to each connected ESP32. GPIO mapping, LED layout and hardware callbacks belong to the firmware.
 
