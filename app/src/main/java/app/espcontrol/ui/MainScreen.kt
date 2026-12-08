@@ -299,7 +299,7 @@ private fun WaterLevelPage(s: UiState, vm: ControlViewModel) {
                 PillButton("MOTOR OFF", 126.dp, { vm.setMotor(false) })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column { T("LAST START",10f,C.Muted); T(formatDuration(water.lastMotorOnAgoSeconds)+" ago",12f,C.Text) }
+                Column { T("LAST START",10f,C.Muted); T(if (water.lastMotorOnAgoSeconds == 0xFFFFFFFFL) "—" else formatDuration(water.lastMotorOnAgoSeconds)+" ago",12f,C.Text) }
                 Column(horizontalAlignment = Alignment.End) { T("CURRENT RUN",10f,C.Muted); T(formatDuration(water.motorRuntimeSeconds),12f,C.Text) }
             }
             T("Motor status updates only from ESP32 telemetry. Commands do not change the displayed motor state.",10f,C.Muted)
@@ -309,7 +309,8 @@ private fun WaterLevelPage(s: UiState, vm: ControlViewModel) {
 }
 
 private fun formatDuration(seconds: Long): String {
-    if (seconds <= 0L) return if (seconds == 0L) "0 min" else "--"
+    if (seconds == 0xFFFFFFFFL) return "—"
+    if (seconds <= 0L) return "0 min"
     val hours = seconds / 3600
     val minutes = (seconds % 3600) / 60
     return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
