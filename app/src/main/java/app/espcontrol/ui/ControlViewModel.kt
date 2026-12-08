@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import app.espcontrol.EspApp
 import app.espcontrol.core.DeviceInfo
 import app.espcontrol.core.LinkState
+import app.espcontrol.core.WaterLevelState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +39,8 @@ data class UiState(
     val demo: Boolean = false,
     val rgbSyncActive: Boolean = false,
     val switchSyncActive: Boolean = false,
+    val waterLevel: WaterLevelState? = null,
+    val waterLevelDeviceId: String? = null,
 ) {
     val effR get() = if (enR) r else 0
     val effG get() = if (enG) g else 0
@@ -63,6 +66,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         val demo: Boolean = false, val demoRgb: List<OutItem> = emptyList(), val demoSw: List<OutItem> = emptyList(),
         val rgbSyncSnapshots: Map<String, RgbSnapshot>? = null,
         val switchSyncSnapshots: Map<String, Boolean>? = null,
+        val selectedWaterDeviceId: String? = null,
     )
 
     private val local = MutableStateFlow(
@@ -75,6 +79,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             ),
             demo = prefs.getBoolean("demo", false),
             demoRgb = demoItems(true), demoSw = demoItems(false),
+            selectedWaterDeviceId = prefs.getString("water_device_id", null),
         ),
     )
 
@@ -131,6 +136,8 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             msg = l.msg, mode = l.mode, sens = l.sens, demo = l.demo,
             rgbSyncActive = l.rgbSyncSnapshots != null,
             switchSyncActive = l.switchSyncSnapshots != null,
+            waterLevel = devs.firstOrNull { it.id == l.selectedWaterDeviceId && it.state == LinkState.ONLINE }?.waterLevel,
+            waterLevelDeviceId = l.selectedWaterDeviceId?.takeIf { id -> devs.any { it.id == id } },
         )
     }
 
@@ -353,6 +360,27 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------------------------------------------------------- devices / security / settings
+
+    fun selectWaterDevice(id: String) {
+        prefs.edit().putString("water_device_id", id).apply()
+        local.update { it.copy(selectedWaterDeviceId = id) }
+        msg("Selected water controller: " + (ui.value.devices.firstOrNull { it.id == id }?.name ?: id))
+    }
+
+    fun setMotor(on: Boolean) {
+        val state = ui.value
+        val id = state.waterLevelDeviceId
+        if (id == null || state.waterLevel == null) { msg("Select a connected water-level controller with live telemetry"); return }
+        val device = state.devices.firstOrNull { it.id == id }
+        if (device?.state != LinkState.ONLINE) { msg("Water controller is disconnected"); return }
+        hub.setMotor(id,on)
+        msg("Motor command sent · waiting for ESP32 status")
+    }
+
+    fun refreshWaterLevel() {
+        val id = ui.value.waterLevelDeviceId
+        if (id != null) hub.getStatus(id)
+    }
 
     fun connect(id: String) = hub.connect(id)
     fun disconnect(id: String) = hub.disconnect(id)

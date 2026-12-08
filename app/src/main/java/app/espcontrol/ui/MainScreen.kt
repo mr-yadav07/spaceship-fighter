@@ -9,6 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -69,6 +72,7 @@ fun MainScreen(vm: ControlViewModel) {
     var sheetOrigin by remember { mutableStateOf(Panel.NONE) }
     var panelOriginInfo by remember { mutableStateOf(false) }
     var revolverUi by remember { mutableStateOf(1) }
+    var activePage by remember { mutableStateOf(0) }
     var selectedTheme by remember { mutableStateOf("Dark") }
     var switchPowerUp by remember { mutableStateOf("Last") }
     var switchMode by remember { mutableStateOf("Toggle") }
@@ -108,7 +112,14 @@ fun MainScreen(vm: ControlViewModel) {
     val centerSw = centerItem(s.swItems)
 
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(Color.Transparent),
+        Modifier.fillMaxSize().background(Color.Transparent).pointerInput(activePage) {
+            var drag = 0f
+            detectHorizontalDragGestures(
+                onHorizontalDrag = { _, amount -> drag += amount },
+                onDragEnd = { if (drag < -55f) activePage = 1 else if (drag > 55f) activePage = 0; drag = 0f },
+                onDragCancel = { drag = 0f },
+            )
+        },
         contentAlignment = Alignment.Center,
     ) {
         val canvasScale = minOf(1f, maxWidth / 390.dp, maxHeight / 844.dp)
@@ -120,6 +131,7 @@ fun MainScreen(vm: ControlViewModel) {
                 .background(Brush.verticalGradient(when (selectedTheme) { "Light" -> listOf(Color(0xFFE9EBF2), Color(0xFFD4D8E3)); "AMOLED" -> listOf(Color.Black, Color.Black); else -> listOf(C.Bg1, C.Bg2) }))
                 .clip(RoundedCornerShape(0.dp)),
         ) {
+        if (activePage == 0) {
         Box(Modifier.fillMaxSize().blur(if (sheet != Sheet.NONE || infoOpen) 9.dp else 0.dp)) {
         // glow behind the disc
         Box(
@@ -158,6 +170,16 @@ fun MainScreen(vm: ControlViewModel) {
 
         ActionRow(18.dp, 676.dp, "RGB", s.rgbSyncActive, s.rgbItems.isNotEmpty() && s.selRgb.size == s.rgbItems.size, { vm.syncRgb() }, { vm.toggleSelectAll(true) }, { vm.togglePower() })
         ActionRow(18.dp, 722.dp, "Switches", s.switchSyncActive, s.swItems.isNotEmpty() && s.selSw.size == s.swItems.size, { vm.syncSwitches(centerSw) }, { vm.toggleSelectAll(false) }, { vm.powerSwitches() })
+        }
+        } else {
+            WaterLevelPage(s, vm)
+        }
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(0, 1).forEach { page ->
+                Box(Modifier.size(if (activePage == page) 20.dp else 7.dp, 7.dp).clip(CircleShape)
+                    .background(if (activePage == page) C.Accent else C.Muted.copy(alpha = 0.55f))
+                    .clickable { activePage = page })
+            }
         }
 
         if (panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
@@ -240,6 +262,131 @@ fun MainScreen(vm: ControlViewModel) {
         }
         }
     }
+}
+
+@Composable
+private fun WaterLevelPage(s: UiState, vm: ControlViewModel) {
+    val scanStatus by vm.scanStatus.collectAsState()
+    val selectedDevice = s.devices.firstOrNull { it.id == s.waterLevelDeviceId }
+    val water = s.waterLevel
+    val connected = selectedDevice?.state == LinkState.ONLINE
+    Column(Modifier.fillMaxSize().padding(start = 54.dp, end = 18.dp, top = 28.dp, bottom = 48.dp)
+        .verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        T("WATER LEVEL CONTROLLER", 13f, C.Muted, FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            T("DEVICE SELECTION", 10f, C.Orange, FontWeight.SemiBold)
+            WaterActionButton("SCAN", true, { vm.rescan() })
+        }
+        T(scanStatus, 10f, C.Muted)
+        if (s.devices.isEmpty()) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Card)
+                .border(1.dp, C.Line, RoundedCornerShape(16.dp)).padding(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    T("No ESP32 devices found", 13f, C.Text, FontWeight.SemiBold)
+                    T("Power on the controller, enable Bluetooth, then scan. Discovered and paired devices appear here.", 10.5f, C.Muted)
+                    WaterActionButton("START SCANNING", true, { vm.rescan() })
+                }
+            }
+        } else {
+            s.devices.forEach { device ->
+                val selected = device.id == s.waterLevelDeviceId
+                val status = when (device.state) {
+                    LinkState.ONLINE -> "CONNECTED"
+                    LinkState.CONNECTING -> "CONNECTING"
+                    else -> "OFFLINE"
+                }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(if (selected) Color(0xFF1B2940) else C.Card)
+                    .border(1.dp, if (selected) C.Accent else C.Line, RoundedCornerShape(14.dp))
+                    .clickable { vm.selectWaterDevice(device.id) }.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        T(device.name, 12f, C.Text, FontWeight.SemiBold)
+                        T("$status · ${device.availableRoutes.joinToString(" / ") { it.name }}", 9.5f, if (device.state == LinkState.ONLINE) C.Green else C.Muted)
+                        if (device.waterLevel != null) T("Water controller detected", 9f, C.Green)
+                        else if (selected && device.state == LinkState.ONLINE) T("Waiting for water telemetry", 9f, C.Warn)
+                    }
+                    if (selected) T("SELECTED", 9f, C.Accent, FontWeight.Bold)
+                }
+            }
+        }
+        if (selectedDevice != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (connected) WaterActionButton("DISCONNECT", true, { vm.disconnect(selectedDevice.id) })
+                else WaterActionButton("CONNECT", selectedDevice.state != LinkState.CONNECTING, { vm.connect(selectedDevice.id) }, primary = true)
+                WaterActionButton("FORGET", selectedDevice.paired, { vm.forget(selectedDevice.id) })
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            T("TANK STATUS", 10f, C.Orange, FontWeight.SemiBold)
+            T(if (water != null) "LIVE DATA" else "NO LIVE DATA", 9f, if (water != null) C.Green else C.Warn, FontWeight.SemiBold)
+        }
+        if (water == null) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.Card)
+                .border(1.dp, C.Line, RoundedCornerShape(20.dp)).padding(14.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    T(if (selectedDevice == null) "SELECT A MOTOR CONTROLLER" else if (!connected) "CONTROLLER DISCONNECTED" else "WAITING FOR CONTROLLER DATA",
+                        12f, C.Warn, FontWeight.SemiBold)
+                    T(when {
+                        selectedDevice == null -> "Choose an ESP32 above, or scan to discover one."
+                        !connected -> "Connect the selected ESP32 to access live tank data and motor control."
+                        else -> "Connected, but no Water Level telemetry received. Verify the controller firmware protocol."
+                    }, 10f, C.Muted)
+                    WaterActionButton("REFRESH STATUS", connected, { vm.refreshWaterLevel() })
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    T("TANK LEVEL", 9f, C.Muted, FontWeight.SemiBold)
+                    T("${water.levelPercent}%", 27f, C.Text, FontWeight.Bold)
+                }
+                Box(Modifier.width(104.dp).height(150.dp).clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF111B2B)).border(2.dp, C.Line, RoundedCornerShape(18.dp)),
+                    contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(water.levelPercent.coerceIn(0,100).toFloat() / 100f)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF37C7F4), Color(0xFF0874B8)))))
+                    T("TANK", 10f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column { T("MOTOR STATUS", 9f, C.Muted, FontWeight.SemiBold); T(if (water == null) "UNKNOWN" else if (water.motorOn) "RUNNING" else "STOPPED", 13f, if (water?.motorOn == true) C.Green else C.Muted, FontWeight.Bold) }
+            Column(horizontalAlignment = Alignment.End) { T("EST. TIME LEFT", 9f, C.Muted, FontWeight.SemiBold); T(water?.let { formatDuration(it.remainingFillSeconds) } ?: "—", 13f, C.Text, FontWeight.SemiBold) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WaterActionButton("MOTOR ON", connected && water != null, { vm.setMotor(true) }, primary = true, modifier = Modifier.weight(1f))
+            WaterActionButton("MOTOR OFF", connected && water != null, { vm.setMotor(false) }, modifier = Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column { T("LAST START", 9f, C.Muted); T(water?.let { if (it.lastMotorOnAgoSeconds == 0xFFFFFFFFL) "—" else formatDuration(it.lastMotorOnAgoSeconds) + " ago" } ?: "—", 11f, C.Text) }
+            Column(horizontalAlignment = Alignment.End) { T("CURRENT RUN", 9f, C.Muted); T(water?.let { formatDuration(it.motorRuntimeSeconds) } ?: "—", 11f, C.Text) }
+        }
+        WaterActionButton("REFRESH TELEMETRY", connected, { vm.refreshWaterLevel() })
+        T("Motor commands are enabled only for a connected controller with valid telemetry. Actual state always comes from ESP32 feedback.", 9f, C.Muted)
+    }
+}
+
+@Composable
+private fun WaterActionButton(label: String, enabled: Boolean, onClick: () -> Unit,
+    primary: Boolean = false, modifier: Modifier = Modifier) {
+    Box(modifier.height(36.dp).clip(RoundedCornerShape(11.dp))
+        .background(if (!enabled) C.Track else if (primary) C.Accent.copy(alpha = 0.22f) else C.Card)
+        .border(1.dp, if (enabled && primary) C.Accent else C.Line, RoundedCornerShape(11.dp))
+        .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center) {
+        T(label, 9.5f, if (enabled && primary) C.Accent else if (enabled) C.Text else C.Muted, FontWeight.SemiBold)
+    }
+}
+
+private fun formatDuration(seconds: Long): String {
+    if (seconds == 0xFFFFFFFFL) return "—"
+    if (seconds <= 0L) return "0 min"
+    val hours = seconds / 3600
+    val minutes = (seconds % 3600) / 60
+    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }
 
 /** No rotation tracked here (that lives inside Revolver); Sync targets the first selected switch, or the first switch. */
@@ -813,7 +960,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             ConfigInput("ESP32 Wi-Fi password", wifiPassword) { wifiPassword = it; generated = "" }
             ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it; generated = "" }
             T("Device ID is generated automatically from the ESP32 hardware MAC. TLS Root CA is embedded in the generated firmware.",10.5f,C.Muted)
-            T("Enable the phone hotspot and use its SSID/password here. ESP32 connects to the phone gateway at port 1883; if local MQTT is unavailable for 6 seconds it switches to VPS TLS when configured. Without Wi-Fi credentials it uses BLE. Install PubSubClient, NimBLE-Arduino 2.x and Adafruit NeoPixel.",10.5f,C.Warn)
+            T("Enable the phone hotspot and use its SSID/password here. ESP32 connects to the phone gateway at port 1883; if local MQTT is unavailable for 6 seconds it switches to VPS TLS when configured. Without Wi-Fi credentials it uses BLE. Use the ESP32 Arduino Core built-in BLE API (BLE.h); no separate BLE library is required. Install PubSubClient and Adafruit NeoPixel.",10.5f,C.Warn)
             T("Preset effects included in this firmware",11.5f,C.Muted,FontWeight.SemiBold)
             listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase").forEach { (id, name) ->
                 PillButton(if (id in enabledEffects) "✓ $name" else "＋ $name", 138.dp, {
@@ -846,7 +993,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             if(error.isNotBlank()) T(error,11f,C.Danger)
             if(generated.isNotBlank()) {
                 T("Generated upload-ready sketch",12f,C.Orange,FontWeight.SemiBold)
-                T("Use the Copy button for the complete source. Install NimBLE-Arduino 2.x, Adafruit NeoPixel and PubSubClient; select ESP32 Dev Module, then upload.",11f,C.Muted)
+                T("Use the Copy button for the complete source. No separate BLE library is required: BLE is built into the selected ESP32 Arduino Core. Install Adafruit NeoPixel and PubSubClient; select ESP32 Dev Module, then upload.",11f,C.Muted)
                 PillButton("Copy complete firmware code",230.dp,{
                     clipboard.setText(androidx.compose.ui.text.AnnotatedString(generated))
                 },primary=true)
@@ -924,3 +1071,4 @@ private fun DevicesSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) 
         }
     }
 }
+
