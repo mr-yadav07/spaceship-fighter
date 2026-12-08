@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import app.espcontrol.EspApp
 import app.espcontrol.core.DeviceInfo
 import app.espcontrol.core.LinkState
+import app.espcontrol.core.WaterLevelState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +39,8 @@ data class UiState(
     val demo: Boolean = false,
     val rgbSyncActive: Boolean = false,
     val switchSyncActive: Boolean = false,
+    val waterLevel: WaterLevelState? = null,
+    val waterLevelDeviceId: String? = null,
 ) {
     val effR get() = if (enR) r else 0
     val effG get() = if (enG) g else 0
@@ -131,6 +134,8 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             msg = l.msg, mode = l.mode, sens = l.sens, demo = l.demo,
             rgbSyncActive = l.rgbSyncSnapshots != null,
             switchSyncActive = l.switchSyncSnapshots != null,
+            waterLevel = devs.firstOrNull { it.state == LinkState.ONLINE && it.waterLevel != null }?.waterLevel,
+            waterLevelDeviceId = devs.firstOrNull { it.state == LinkState.ONLINE && it.waterLevel != null }?.id,
         )
     }
 
@@ -353,6 +358,18 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------------------------------------------------------- devices / security / settings
+
+    fun setMotor(on: Boolean) {
+        val id = ui.value.waterLevelDeviceId
+        if (id == null) { msg("Water level: no live controller telemetry"); return }
+        hub.setMotor(id,on)
+        msg("Motor command sent · waiting for ESP32 status")
+    }
+
+    fun refreshWaterLevel() {
+        val id = ui.value.waterLevelDeviceId
+        if (id != null) hub.getStatus(id)
+    }
 
     fun connect(id: String) = hub.connect(id)
     fun disconnect(id: String) = hub.disconnect(id)
