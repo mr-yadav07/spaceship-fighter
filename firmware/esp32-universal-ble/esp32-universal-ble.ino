@@ -1,12 +1,12 @@
 /*
  * ESPControl Universal BLE Firmware - Protocol v2
- * Arduino-ESP32 + NimBLE-Arduino 2.x
+ * Arduino-ESP32 Core 4.x built-in BLE API
  *
  * Configure the candidate/effect descriptors for each board. Implement the
  * hardware hooks and state readers for the actual GPIO/LED implementation.
  */
 #include <Arduino.h>
-#include <NimBLEDevice.h>
+#include <BLE.h>
 #include <vector>
 #include <mutex>
 
@@ -32,7 +32,7 @@ static const Effect EFFECTS[] = {
   {5,"Color Wipe"},{6,"Breath"},{7,"Sparkle"},{8,"Static"}
 };
 
-static NimBLECharacteristic* eventChar=nullptr;
+static BLECharacteristic eventChar;
 static std::vector<uint8_t> pending;
 static uint32_t feedbackDue=0;
 struct PendingCommand { uint8_t kind,id,a,b,c,brightness,on; };
@@ -73,8 +73,8 @@ static void sendFrame(uint8_t type,const std::vector<uint8_t>& p) {
   if(!eventChar || p.size()>508) return;
   std::vector<uint8_t> f={MAGIC0,MAGIC1,VERSION,type,uint8_t(p.size()),uint8_t(p.size()>>8)};
   f.insert(f.end(),p.begin(),p.end());
-  eventChar->setValue(f.data(),f.size());
-  eventChar->notify();
+  eventChar.setValue(f.data(),f.size());
+  eventChar.notify();
 }
 static void sendCaps() {
   std::vector<uint8_t> p;
@@ -208,26 +208,32 @@ static void handleCommand(const uint8_t* d,size_t n) {
     enqueueCommand(cmd);
   }
 }
-class CommandCallbacks: public NimBLECharacteristicCallbacks {
-  void onWrite(NimBLECharacteristic* c,NimBLEConnInfo&) override {
-    auto v=c->getValue();
-    handleCommand(reinterpret_cast<const uint8_t*>(v.data()),v.size());
-  }
-};
+static void onCommandWrite(BLECharacteristic &characteristic, const BLEConnInfo&) {
+  size_t valueLength=0;
+  const uint8_t* value=characteristic.getValue(&valueLength);
+  if(value && valueLength) handleCommand(value,valueLength);
+}
 void setup() {
   Serial.begin(115200);
   char devName[18];
   snprintf(devName,sizeof(devName),"ESPC-%012llX",(unsigned long long)(ESP.getEfuseMac()&0xFFFFFFFFFFFFULL));
-  NimBLEDevice::init(std::string(devName));
-  NimBLEDevice::setMTU(517);
-  NimBLEServer* server=NimBLEDevice::createServer();
-  NimBLEService* service=server->createService(SERVICE_UUID);
-  NimBLECharacteristic* cmd=service->createCharacteristic(COMMAND_UUID,NIMBLE_PROPERTY::WRITE|NIMBLE_PROPERTY::WRITE_NR);
-  eventChar=service->createCharacteristic(EVENTS_UUID,NIMBLE_PROPERTY::NOTIFY);
-  cmd->setCallbacks(new CommandCallbacks());
-  service->start();
-  NimBLEAdvertising* adv=NimBLEDevice::getAdvertising();
-  adv->addServiceUUID(SERVICE_UUID);
-  adv->start();
+  if(!BLE.begin(String(devName))) {
+    Serial.println("Built-in BLE initialization failed");
+    return;
+  }
+  BLE.setMTU(517);
+  BLEServer server=BLE.createServer();
+  BLEService service=server.createService(BLEUUID(SERVICE_UUID));
+  BLECharacteristic cmd=service.createCharacteristic(
+    BLEUUID(COMMAND_UUID), BLEProperty::Write|BLEProperty::WriteNR, BLEPermission::WriteOpen
+  );
+  eventChar=service.createCharacteristic(
+    BLEUUID(EVENTS_UUID), BLEProperty::Notify, BLEPermission::None
+  );
+  cmd.onWrite(onCommandWrite);
+  server.start();
+  BLEAdvertising adv=server.getAdvertising();
+  adv.addServiceUUID(BLEUUID(SERVICE_UUID));
+  BLE.startAdvertising();
 }
 void loop() { processPendingCommands(); flushFeedback(); delay(1); }
