@@ -66,7 +66,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         val demo: Boolean = false, val demoRgb: List<OutItem> = emptyList(), val demoSw: List<OutItem> = emptyList(),
         val rgbSyncSnapshots: Map<String, RgbSnapshot>? = null,
         val switchSyncSnapshots: Map<String, Boolean>? = null,
-        val selectedWaterDeviceId: String? = prefs.getString("water_device_id", null),
+        val selectedWaterDeviceId: String? = null,
     )
 
     private val local = MutableStateFlow(
@@ -79,6 +79,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             ),
             demo = prefs.getBoolean("demo", false),
             demoRgb = demoItems(true), demoSw = demoItems(false),
+            selectedWaterDeviceId = prefs.getString("water_device_id", null),
         ),
     )
 
