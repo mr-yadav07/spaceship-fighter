@@ -266,45 +266,118 @@ fun MainScreen(vm: ControlViewModel) {
 
 @Composable
 private fun WaterLevelPage(s: UiState, vm: ControlViewModel) {
+    val scanStatus by vm.scanStatus.collectAsState()
+    val selectedDevice = s.devices.firstOrNull { it.id == s.waterLevelDeviceId }
     val water = s.waterLevel
-    Column(
-        Modifier.fillMaxSize().padding(start = 54.dp, end = 24.dp, top = 40.dp, bottom = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val connected = selectedDevice?.state == LinkState.ONLINE
+    Column(Modifier.fillMaxSize().padding(start = 54.dp, end = 18.dp, top = 28.dp, bottom = 48.dp)
+        .verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         T("WATER LEVEL CONTROLLER", 13f, C.Muted, FontWeight.SemiBold)
-        if (water == null) {
-            Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp))
-                .background(C.Card).border(1.dp,C.Line,RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    T("NO LIVE TELEMETRY", 14f, C.Warn, FontWeight.SemiBold)
-                    T("Connect an ESP32 water-level controller", 11f, C.Muted)
-                    PillButton("Refresh status", 150.dp, { vm.refreshWaterLevel() }, primary = true)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            T("DEVICE SELECTION", 10f, C.Orange, FontWeight.SemiBold)
+            WaterActionButton("SCAN", true, { vm.rescan() })
+        }
+        T(scanStatus, 10f, C.Muted)
+        if (s.devices.isEmpty()) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Card)
+                .border(1.dp, C.Line, RoundedCornerShape(16.dp)).padding(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    T("No ESP32 devices found", 13f, C.Text, FontWeight.SemiBold)
+                    T("Power on the controller, enable Bluetooth, then scan. Discovered and paired devices appear here.", 10.5f, C.Muted)
+                    WaterActionButton("START SCANNING", true, { vm.rescan() })
                 }
             }
         } else {
-            T("${water.levelPercent}%", 34f, C.Text, FontWeight.Bold)
-            Box(Modifier.width(184.dp).height(270.dp).clip(RoundedCornerShape(26.dp))
-                .background(Color(0xFF111B2B)).border(2.dp,C.Line,RoundedCornerShape(26.dp)), contentAlignment = Alignment.BottomCenter) {
-                Box(Modifier.fillMaxWidth().fillMaxHeight(water.levelPercent.coerceIn(0,100)/100f)
-                    .background(Color(0xFF168FC4)))
-                T("TANK", 12f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+            s.devices.forEach { device ->
+                val selected = device.id == s.waterLevelDeviceId
+                val status = when (device.state) {
+                    LinkState.ONLINE -> "CONNECTED"
+                    LinkState.CONNECTING -> "CONNECTING"
+                    else -> "OFFLINE"
+                }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(if (selected) Color(0xFF1B2940) else C.Card)
+                    .border(1.dp, if (selected) C.Accent else C.Line, RoundedCornerShape(14.dp))
+                    .clickable { vm.selectWaterDevice(device.id) }.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        T(device.name, 12f, C.Text, FontWeight.SemiBold)
+                        T("$status · \${device.availableRoutes.joinToString(" / ") { it.name }}", 9.5f, if (device.state == LinkState.ONLINE) C.Green else C.Muted)
+                        if (device.waterLevel != null) T("Water controller detected", 9f, C.Green)
+                        else if (selected && device.state == LinkState.ONLINE) T("Waiting for water telemetry", 9f, C.Warn)
+                    }
+                    if (selected) T("SELECTED", 9f, C.Accent, FontWeight.Bold)
+                }
+            }
+        }
+        if (selectedDevice != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (connected) WaterActionButton("DISCONNECT", true, { vm.disconnect(selectedDevice.id) })
+                else WaterActionButton("CONNECT", selectedDevice.state != LinkState.CONNECTING, { vm.connect(selectedDevice.id) }, primary = true)
+                WaterActionButton("FORGET", selectedDevice.paired, { vm.forget(selectedDevice.id) })
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            T("TANK STATUS", 10f, C.Orange, FontWeight.SemiBold)
+            T(if (water != null) "LIVE DATA" else "NO LIVE DATA", 9f, if (water != null) C.Green else C.Warn, FontWeight.SemiBold)
+        }
+        if (water == null) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.Card)
+                .border(1.dp, C.Line, RoundedCornerShape(20.dp)).padding(14.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    T(if (selectedDevice == null) "SELECT A MOTOR CONTROLLER" else if (!connected) "CONTROLLER DISCONNECTED" else "WAITING FOR CONTROLLER DATA",
+                        12f, C.Warn, FontWeight.SemiBold)
+                    T(when {
+                        selectedDevice == null -> "Choose an ESP32 above, or scan to discover one."
+                        !connected -> "Connect the selected ESP32 to access live tank data and motor control."
+                        else -> "Connected, but no Water Level telemetry received. Verify the controller firmware protocol."
+                    }, 10f, C.Muted)
+                    WaterActionButton("REFRESH STATUS", connected, { vm.refreshWaterLevel() })
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    T("TANK LEVEL", 9f, C.Muted, FontWeight.SemiBold)
+                    T("\${water.levelPercent}%", 27f, C.Text, FontWeight.Bold)
+                }
+                Box(Modifier.width(104.dp).height(150.dp).clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF111B2B)).border(2.dp, C.Line, RoundedCornerShape(18.dp)),
+                    contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(water.levelPercent.coerceIn(0,100) / 100f)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF37C7F4), Color(0xFF0874B8)))))
+                    T("TANK", 10f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column { T("MOTOR",10f,C.Muted,FontWeight.SemiBold); T(if(water.motorOn) "RUNNING" else "STOPPED",15f,if(water.motorOn) C.Green else C.Muted,FontWeight.Bold) }
-                Column(horizontalAlignment = Alignment.End) { T("EST. TIME LEFT",10f,C.Muted,FontWeight.SemiBold); T(formatDuration(water.remainingFillSeconds),15f,C.Text,FontWeight.SemiBold) }
+                Column { T("MOTOR STATUS", 9f, C.Muted, FontWeight.SemiBold); T(if (water.motorOn) "RUNNING" else "STOPPED", 13f, if (water.motorOn) C.Green else C.Muted, FontWeight.Bold) }
+                Column(horizontalAlignment = Alignment.End) { T("EST. TIME LEFT", 9f, C.Muted, FontWeight.SemiBold); T(formatDuration(water.remainingFillSeconds), 13f, C.Text, FontWeight.SemiBold) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("MOTOR ON", 126.dp, { vm.setMotor(true) }, primary = true)
-                PillButton("MOTOR OFF", 126.dp, { vm.setMotor(false) })
+                WaterActionButton("MOTOR ON", connected, { vm.setMotor(true) }, primary = true, modifier = Modifier.weight(1f))
+                WaterActionButton("MOTOR OFF", connected, { vm.setMotor(false) }, modifier = Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column { T("LAST START",10f,C.Muted); T(if (water.lastMotorOnAgoSeconds == 0xFFFFFFFFL) "—" else formatDuration(water.lastMotorOnAgoSeconds)+" ago",12f,C.Text) }
-                Column(horizontalAlignment = Alignment.End) { T("CURRENT RUN",10f,C.Muted); T(formatDuration(water.motorRuntimeSeconds),12f,C.Text) }
+                Column { T("LAST START", 9f, C.Muted); T(if (water.lastMotorOnAgoSeconds == 0xFFFFFFFFL) "—" else formatDuration(water.lastMotorOnAgoSeconds) + " ago", 11f, C.Text) }
+                Column(horizontalAlignment = Alignment.End) { T("CURRENT RUN", 9f, C.Muted); T(formatDuration(water.motorRuntimeSeconds), 11f, C.Text) }
             }
-            T("Motor status updates only from ESP32 telemetry. Commands do not change the displayed motor state.",10f,C.Muted)
-            PillButton("Refresh status", 150.dp, { vm.refreshWaterLevel() })
+            WaterActionButton("REFRESH TELEMETRY", connected, { vm.refreshWaterLevel() })
+            T("Motor state is read from ESP32 feedback. A command never changes the displayed state by itself.", 9f, C.Muted)
         }
+    }
+}
+
+@Composable
+private fun WaterActionButton(label: String, enabled: Boolean, onClick: () -> Unit,
+    primary: Boolean = false, modifier: Modifier = Modifier) {
+    Box(modifier.height(36.dp).clip(RoundedCornerShape(11.dp))
+        .background(if (!enabled) C.Track else if (primary) C.Accent.copy(alpha = 0.22f) else C.Card)
+        .border(1.dp, if (enabled && primary) C.Accent else C.Line, RoundedCornerShape(11.dp))
+        .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center) {
+        T(label, 9.5f, if (enabled && primary) C.Accent else if (enabled) C.Text else C.Muted, FontWeight.SemiBold)
     }
 }
 
