@@ -274,7 +274,12 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         } }
     } }
     fun forget(id:String) { scope.launch {
-        lock.withLock { links.remove(id.lowercase())?.let { if(!it.mqttRoute && !it.localMqttRoute) ble.disconnect(it.address) }; persist(); publish() }
+        lock.withLock {
+            val key=id.lowercase()
+            mutedCloudDevices.remove(key)
+            links.remove(key)?.let { if(!it.mqttRoute && !it.localMqttRoute) ble.disconnect(it.address) }
+            persist(); publish()
+        }
     } }
     fun rescan() { ble.ensureScanning() }
     fun stopScan() { ble.stopScanning() }
