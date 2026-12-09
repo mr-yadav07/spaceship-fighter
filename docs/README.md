@@ -1,4 +1,4 @@
-# ESP Control Studio — project notes
+# iot_controller — project notes
 
 The Android app keeps the existing Compose UI and supports BLE, phone-hotspot MQTT, and VPS TLS MQTT.
 
