@@ -356,8 +356,9 @@ static void serviceMqtt() {
 }
 class CommandCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *characteristic) override {
-    std::string value=characteristic->getValue();
-    if(!value.empty()) onCommand(reinterpret_cast<const uint8_t*>(value.data()),value.size());
+    const size_t length = characteristic->getLength();
+    uint8_t* value = characteristic->getData();
+    if (value != nullptr && length > 0) onCommand(value, length);
   }
 };
 static void renderRgb(void* state, const void* config) {
