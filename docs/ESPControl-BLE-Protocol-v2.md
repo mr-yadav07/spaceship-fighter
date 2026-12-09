@@ -4,7 +4,7 @@ This is the new app/firmware contract. It replaces ESPCTL framing, owner-key han
 
 ## GATT
 
-The ESP32 firmware uses the Arduino-ESP32 Core built-in BLE API. With the current Core 4.x baseline this is `#include <BLE.h>` and the global `BLE` object; the old `BLEDevice.h`/pointer-callback API is a Core 3.x interface. Do not add the external NimBLE-Arduino library. PlatformIO uses the latest stable Espressif32 9.x platform, while the GATT UUIDs and binary frames below remain unchanged.
+The ESP32 firmware uses the ESP32 Arduino-ESP32 Core 3.3.5 built-in BLE stack through `BLEDevice.h`, `BLEServer.h`, `BLEUtils.h` and `BLE2902.h`. GATT objects use the `BLEDevice::init`, `BLEDevice::createServer`, pointer-based server/service/characteristic API, and `BLECharacteristicCallbacks::onWrite(BLECharacteristic*)`. No external NimBLE-Arduino or ArduinoBLE library is used. PlatformIO is pinned to pioarduino platform 55.03.35, which provides Arduino-ESP32 Core 3.3.5. The GATT UUIDs and binary frames below remain unchanged.
 - Service UUID: `a6c60001-6b9f-4d8e-a251-5bd248e8c101`
 - Command characteristic (write): `a6c60002-6b9f-4d8e-a251-5bd248e8c101`
 - Event characteristic (notify): `a6c60003-6b9f-4d8e-a251-5bd248e8c101`
