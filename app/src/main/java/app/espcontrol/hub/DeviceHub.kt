@@ -126,8 +126,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             } }
             ble.start(this)
             mqtt.start(this)
-            // Start the phone-hotspot broker before local MQTT devices attempt discovery.
-            localMqtt.start()
+            // Local MQTT broker is user-controlled from Connection configuration.
         }
     }
 
