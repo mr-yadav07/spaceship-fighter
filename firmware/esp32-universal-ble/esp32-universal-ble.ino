@@ -1,6 +1,6 @@
 /*
  * ESPControl Universal BLE Firmware - Protocol v2
- * Arduino-ESP32 Core 4.x built-in BLE API
+ * Arduino-ESP32 Core 3.3.5 built-in BLE API
  *
  * Configure the candidate/effect descriptors for each board. Implement the
  * hardware hooks and state readers for the actual GPIO/LED implementation.
@@ -213,8 +213,9 @@ static void handleCommand(const uint8_t* d,size_t n) {
 }
 class CommandCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *characteristic) override {
-    std::string value=characteristic->getValue();
-    if(!value.empty()) handleCommand(reinterpret_cast<const uint8_t*>(value.data()),value.size());
+    const size_t length = characteristic->getLength();
+    uint8_t* value = characteristic->getData();
+    if (value != nullptr && length > 0) handleCommand(value, length);
   }
 };
 void setup() {
