@@ -9,6 +9,7 @@ import app.espcontrol.EspApp
 import app.espcontrol.core.DeviceInfo
 import app.espcontrol.core.LinkState
 import app.espcontrol.core.WaterLevelState
+import app.espcontrol.core.RouteKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +55,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     private val espApp = app as EspApp
     private val hub = espApp.hub
     val scanStatus = hub.scanStatus
+    val scanActive = hub.scanActive
     private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
     private val cloudPrefs = app.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
 
@@ -136,8 +138,8 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             msg = l.msg, mode = l.mode, sens = l.sens, demo = l.demo,
             rgbSyncActive = l.rgbSyncSnapshots != null,
             switchSyncActive = l.switchSyncSnapshots != null,
-            waterLevel = devs.firstOrNull { it.id == l.selectedWaterDeviceId && it.state == LinkState.ONLINE }?.waterLevel,
-            waterLevelDeviceId = l.selectedWaterDeviceId?.takeIf { id -> devs.any { it.id == id } },
+            waterLevel = devs.firstOrNull { it.id == l.selectedWaterDeviceId && RouteKind.MQTT in it.availableRoutes && it.state == LinkState.ONLINE }?.waterLevel,
+            waterLevelDeviceId = l.selectedWaterDeviceId?.takeIf { id -> devs.any { it.id == id && RouteKind.MQTT in it.availableRoutes } },
         )
     }
 
@@ -385,7 +387,8 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     fun connect(id: String) = hub.connect(id)
     fun disconnect(id: String) = hub.disconnect(id)
     fun forget(id: String) = hub.forget(id)
-    fun rescan() { hub.rescan(); msg("Searching for devices…") }
+    fun rescan() { hub.rescan(); msg("Searching for BLE devices…") }
+    fun stopScan() { hub.stopScan(); msg("BLE scan stopped") }
 
     data class CloudConfig(
         val host: String = "", val port: String = "8883", val ownerKey: String = "",
