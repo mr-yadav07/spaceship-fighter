@@ -6,7 +6,10 @@
  * hardware hooks and state readers for the actual GPIO/LED implementation.
  */
 #include <Arduino.h>
-#include <BLE.h>
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
 #include <vector>
 #include <mutex>
 
@@ -32,7 +35,7 @@ static const Effect EFFECTS[] = {
   {5,"Color Wipe"},{6,"Breath"},{7,"Sparkle"},{8,"Static"}
 };
 
-static BLECharacteristic eventChar;
+static BLECharacteristic* eventChar=nullptr;
 static std::vector<uint8_t> pending;
 static uint32_t feedbackDue=0;
 struct PendingCommand { uint8_t kind,id,a,b,c,brightness,on; };
@@ -73,8 +76,8 @@ static void sendFrame(uint8_t type,const std::vector<uint8_t>& p) {
   if(!eventChar || p.size()>508) return;
   std::vector<uint8_t> f={MAGIC0,MAGIC1,VERSION,type,uint8_t(p.size()),uint8_t(p.size()>>8)};
   f.insert(f.end(),p.begin(),p.end());
-  eventChar.setValue(f.data(),f.size());
-  eventChar.notify();
+  eventChar->setValue(f.data(),f.size());
+  eventChar->notify();
 }
 static void sendCaps() {
   std::vector<uint8_t> p;
@@ -208,32 +211,33 @@ static void handleCommand(const uint8_t* d,size_t n) {
     enqueueCommand(cmd);
   }
 }
-static void onCommandWrite(BLECharacteristic &characteristic, const BLEConnInfo&) {
-  size_t valueLength=0;
-  const uint8_t* value=characteristic.getValue(&valueLength);
-  if(value && valueLength) handleCommand(value,valueLength);
-}
+class CommandCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) override {
+    std::string value=characteristic->getValue();
+    if(!value.empty()) handleCommand(reinterpret_cast<const uint8_t*>(value.data()),value.size());
+  }
+};
 void setup() {
   Serial.begin(115200);
   char devName[18];
   snprintf(devName,sizeof(devName),"ESPC-%012llX",(unsigned long long)(ESP.getEfuseMac()&0xFFFFFFFFFFFFULL));
-  if(!BLE.begin(String(devName))) {
-    Serial.println("Built-in BLE initialization failed");
-    return;
-  }
-  BLE.setMTU(517);
-  BLEServer server=BLE.createServer();
-  BLEService service=server.createService(BLEUUID(SERVICE_UUID));
-  BLECharacteristic cmd=service.createCharacteristic(
-    BLEUUID(COMMAND_UUID), BLEProperty::Write|BLEProperty::WriteNR, BLEPermission::WriteOpen
+  BLEDevice::init(devName);
+  BLEDevice::setMTU(517);
+  BLEServer* pServer=BLEDevice::createServer();
+  BLEService* pService=pServer->createService(SERVICE_UUID);
+  BLECharacteristic* pCommand=pService->createCharacteristic(
+    COMMAND_UUID,
+    BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR
   );
-  eventChar=service.createCharacteristic(
-    BLEUUID(EVENTS_UUID), BLEProperty::Notify, BLEPermission::None
+  pCommand->setCallbacks(new CommandCallbacks());
+  eventChar=pService->createCharacteristic(
+    EVENTS_UUID, BLECharacteristic::PROPERTY_NOTIFY
   );
-  cmd.onWrite(onCommandWrite);
-  server.start();
-  BLEAdvertising adv=server.getAdvertising();
-  adv.addServiceUUID(BLEUUID(SERVICE_UUID));
-  BLE.startAdvertising();
+  eventChar->addDescriptor(new BLE2902());
+  pService->start();
+  BLEAdvertising* pAdvertising=BLEDevice::getAdvertising();
+  pAdvertising->addServiceUUID(SERVICE_UUID);
+  pAdvertising->setScanResponse(true);
+  BLEDevice::startAdvertising();
 }
 void loop() { processPendingCommands(); flushFeedback(); delay(1); }
