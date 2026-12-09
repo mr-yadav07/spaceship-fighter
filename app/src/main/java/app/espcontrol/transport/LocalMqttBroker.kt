@@ -30,6 +30,8 @@ class LocalMqttBroker private constructor(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
     private val running = AtomicBoolean(false)
+    private val runningFlow = MutableStateFlow(false)
+    val isRunning = runningFlow.asStateFlow()
     private val workers = Executors.newCachedThreadPool()
     private val clients = ConcurrentHashMap<String, Client>()
     private val rxFlow = MutableSharedFlow<Rx>(extraBufferCapacity = 128)
@@ -47,6 +49,7 @@ class LocalMqttBroker private constructor(private val context: Context) {
             try {
                 ServerSocket(1883, 16, java.net.InetAddress.getByName("0.0.0.0")).use { listener ->
                     server = listener
+                    runningFlow.value = true
                     while (running.get()) {
                         val socket = listener.accept()
                         socket.tcpNoDelay = true
@@ -58,6 +61,7 @@ class LocalMqttBroker private constructor(private val context: Context) {
             } finally {
                 server = null
                 running.set(false)
+                runningFlow.value = false
                 clients.values.toList().forEach { runCatching { it.socket.close() } }
                 clients.clear()
                 connectedFlow.value = emptySet()
@@ -67,6 +71,7 @@ class LocalMqttBroker private constructor(private val context: Context) {
 
     fun stop() {
         running.set(false)
+        runningFlow.value = false
         runCatching { server?.close() }
         clients.values.toList().forEach { runCatching { it.socket.close() } }
         clients.clear()
