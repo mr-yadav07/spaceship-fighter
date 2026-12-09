@@ -50,6 +50,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     val devices: StateFlow<List<DeviceInfo>> = devicesFlow.asStateFlow()
     val scanStatus: StateFlow<String> = ble.scanStatus
     val scanActive: StateFlow<Boolean> = ble.scanActive
+    val localBrokerRunning: StateFlow<Boolean> = localMqtt.isRunning
     private val eventFlow = MutableSharedFlow<String>(extraBufferCapacity=16,onBufferOverflow=BufferOverflow.DROP_OLDEST)
     val events: SharedFlow<String> = eventFlow.asSharedFlow()
     private var started=false
@@ -284,7 +285,14 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     fun rescan() { ble.ensureScanning() }
     fun stopScan() { ble.stopScanning() }
     fun onPermissionsChanged() { ble.ensureScanning() }
-    fun reconnectCloud() { mqtt.reconnect(); localMqtt.resetConnections(); localMqtt.start() }
+    fun startLocalBroker() {
+        val service = android.content.Intent(appCtx, app.espcontrol.transport.LocalMqttBrokerService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) appCtx.startForegroundService(service) else appCtx.startService(service)
+    }
+    fun stopLocalBroker() {
+        appCtx.stopService(android.content.Intent(appCtx, app.espcontrol.transport.LocalMqttBrokerService::class.java))
+    }
+    fun reconnectCloud() { mqtt.reconnect(); localMqtt.resetConnections() }
 
     fun setRgb(id:String,out:Int,r:Int,g:Int,b:Int) { setRgbs(id, listOf(ProtocolV2.RgbCommand(out,r.coerceIn(0,255),g.coerceIn(0,255),b.coerceIn(0,255),255,true))) }
     fun setRgbs(id:String, values:List<ProtocolV2.RgbCommand>) {
