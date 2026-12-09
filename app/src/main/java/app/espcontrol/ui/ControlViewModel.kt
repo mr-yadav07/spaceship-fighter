@@ -56,6 +56,9 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     private val hub = espApp.hub
     val scanStatus = hub.scanStatus
     val scanActive = hub.scanActive
+    val localBrokerRunning = hub.localBrokerRunning
+    fun startLocalBroker() = hub.startLocalBroker()
+    fun stopLocalBroker() = hub.stopLocalBroker()
     private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
     private val cloudPrefs = app.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
 
