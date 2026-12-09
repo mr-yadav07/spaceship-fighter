@@ -833,6 +833,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
     var relayPort by remember { mutableStateOf(initial["relay_port"].orEmpty()) }
     var udpAppPort by remember { mutableStateOf(initial["udp_app_port"].orEmpty()) }
     var udpDevicePort by remember { mutableStateOf(initial["udp_device_port"].orEmpty()) }
+    val brokerRunning by vm.localBrokerRunning.collectAsState()
     val cloudInitial = remember { vm.cloudConfig() }
     var cloudHost by remember { mutableStateOf(cloudInitial.host) }
     var cloudPort by remember { mutableStateOf(cloudInitial.port) }
@@ -848,6 +849,16 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
         ) {
             T("Connection configuration", 17f, weight = FontWeight.SemiBold)
             T("BLE Protocol v2, phone-hotspot MQTT on port 1883, or VPS TLS MQTT. Legacy UDP and relay fields are inactive.", 11.5f, C.Muted)
+            T("LOCAL MQTT BROKER", 13f, C.Orange, weight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    T(if (brokerRunning) "Broker is running · Port 1883" else "Broker is stopped", 12f, if (brokerRunning) C.Green else C.Muted, FontWeight.SemiBold)
+                    T("Runs on this phone for ESP32 devices connected to its hotspot.", 10.5f, C.Muted)
+                }
+                PillButton(if (brokerRunning) "STOP" else "START", 78.dp, {
+                    if (brokerRunning) vm.stopLocalBroker() else vm.startLocalBroker()
+                }, primary = !brokerRunning)
+            }
             T("BLE", 13f, C.Orange, weight = FontWeight.SemiBold)
             ConfigInput("Service UUID", service) { service = it }
             ConfigInput("Command characteristic UUID", command) { command = it }
