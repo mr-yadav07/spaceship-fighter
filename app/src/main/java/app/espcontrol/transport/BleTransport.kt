@@ -58,6 +58,8 @@ class BleTransport(private val ctx: Context) : Transport {
     val errors: SharedFlow<Pair<String, String>> = errorFlow.asSharedFlow()
     private val scanStatusFlow = MutableStateFlow("Bluetooth status unknown")
     val scanStatus: StateFlow<String> = scanStatusFlow.asStateFlow()
+    private val scanActiveFlow = MutableStateFlow(false)
+    val scanActive: StateFlow<Boolean> = scanActiveFlow.asStateFlow()
     private var compatibleFound = 0
     private var rawFound = 0
     /** BLE addresses with a fully set-up GATT session. */
@@ -160,6 +162,7 @@ class BleTransport(private val ctx: Context) : Transport {
 
         override fun onScanFailed(errorCode: Int) {
             scanning = false
+            scanActiveFlow.value = false
             scanStatusFlow.value = when (errorCode) {
                 SCAN_FAILED_ALREADY_STARTED -> "BLE scan already running"
                 SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> "Android could not register the BLE scanner"
@@ -194,6 +197,7 @@ class BleTransport(private val ctx: Context) : Transport {
         try {
             scanner.startScan(null, settings, scanCb)
             scanning = true
+            scanActiveFlow.value = true
             scanStatusFlow.value = "Scanning for " + namePrefix + " devices…"
         } catch (e: SecurityException) {
             scanning = false
@@ -204,10 +208,17 @@ class BleTransport(private val ctx: Context) : Transport {
         }
     }
 
+    fun stopScanning() {
+        stopScan()
+        scanStatusFlow.value = "Scan stopped"
+    }
+
     private fun stopScan() {
-        if (!scanning) return
-        try { mgr.adapter?.bluetoothLeScanner?.stopScan(scanCb) } catch (e: Exception) { /* ignore */ }
+        if (scanning) {
+            try { mgr.adapter?.bluetoothLeScanner?.stopScan(scanCb) } catch (e: Exception) { /* ignore */ }
+        }
         scanning = false
+        scanActiveFlow.value = false
     }
 
     // ---- connection ----
