@@ -46,6 +46,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     private val devicesFlow = MutableStateFlow<List<DeviceInfo>>(emptyList())
     val devices: StateFlow<List<DeviceInfo>> = devicesFlow.asStateFlow()
     val scanStatus: StateFlow<String> = ble.scanStatus
+    val scanActive: StateFlow<Boolean> = ble.scanActive
     private val eventFlow = MutableSharedFlow<String>(extraBufferCapacity=16,onBufferOverflow=BufferOverflow.DROP_OLDEST)
     val events: SharedFlow<String> = eventFlow.asSharedFlow()
     private var started=false
@@ -261,6 +262,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
         lock.withLock { links.remove(id.lowercase())?.let { if(!it.mqttRoute && !it.localMqttRoute) ble.disconnect(it.address) }; persist(); publish() }
     } }
     fun rescan() { ble.ensureScanning() }
+    fun stopScan() { ble.stopScanning() }
     fun onPermissionsChanged() { ble.ensureScanning() }
     fun reconnectCloud() { mqtt.reconnect(); localMqtt.resetConnections(); localMqtt.start() }
 
