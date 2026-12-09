@@ -354,6 +354,13 @@ static void serviceMqtt() {
     mqttClient->loop();
   }
 }
+class ServerCallbacks : public BLEServerCallbacks {
+  void onDisconnect(BLEServer* server) override {
+    (void)server;
+    BLEDevice::startAdvertising();
+  }
+};
+
 class CommandCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *characteristic) override {
     const size_t length = characteristic->getLength();
@@ -484,6 +491,7 @@ void setup() {
     BLEDevice::init(advName);
     BLEDevice::setMTU(517);
     BLEServer* pServer=BLEDevice::createServer();
+    pServer->setCallbacks(new ServerCallbacks());
     BLEService* pService=pServer->createService(SERVICE_UUID);
     BLECharacteristic* pCommand=pService->createCharacteristic(
       COMMAND_UUID,
