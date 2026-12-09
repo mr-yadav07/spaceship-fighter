@@ -255,8 +255,13 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             val l=links[id.lowercase()] ?: return@withLock
             if(l.state==LinkState.ONLINE || l.state==LinkState.CONNECTING) return@withLock
             l.state=LinkState.CONNECTING; l.caps=null; l.waterLevel=null; l.rgb.clear(); l.switches.clear(); l.lastError=null; publish()
-            if(l.localMqttRoute) localMqtt.start()
-            else if(l.mqttRoute) {
+            if(l.localMqttRoute) {
+                if (!localMqtt.isRunning.value) {
+                    l.state=LinkState.OFFLINE
+                    l.lastError="Start the local MQTT broker in Connection settings first"
+                    publish()
+                }
+            } else if(l.mqttRoute) {
                 mutedCloudDevices.remove(l.id)
                 if (mqtt.connected.value) {
                     send(l,ProtocolV2.CAPS_REQUEST)
