@@ -16,12 +16,12 @@ class LocalMqttBrokerService : Service() {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Local device connection", NotificationManager.IMPORTANCE_LOW))
         }
         val notification = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, CHANNEL).setContentTitle("ESP Control Studio")
-                .setContentText("Local Wi-Fi MQTT broker is ready").setSmallIcon(android.R.drawable.stat_notify_sync_noanim).build()
+            Notification.Builder(this, CHANNEL).setContentTitle("iot_controller")
+                .setContentText("Local Wi-Fi MQTT broker is starting").setSmallIcon(android.R.drawable.stat_notify_sync_noanim).build()
         } else {
             @Suppress("DEPRECATION")
-            Notification.Builder(this).setContentTitle("ESP Control Studio")
-                .setContentText("Local Wi-Fi MQTT broker is ready").setSmallIcon(android.R.drawable.stat_notify_sync_noanim).build()
+            Notification.Builder(this).setContentTitle("iot_controller")
+                .setContentText("Local Wi-Fi MQTT broker is starting").setSmallIcon(android.R.drawable.stat_notify_sync_noanim).build()
         }
         startForeground(1883, notification)
         LocalMqttBroker.get(this).start()
