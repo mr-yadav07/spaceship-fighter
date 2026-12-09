@@ -1,4 +1,4 @@
-# ESP Control Studio
+# iot_controller
 
 Native Android app for discovering and controlling ESP32 devices over Bluetooth Low Energy (BLE).
 
@@ -7,7 +7,7 @@ Every push to `main` starts the **Android APK** GitHub Actions workflow.
 
 1. Open the repository's **Actions** tab.
 2. Open the latest successful **Android APK** run.
-3. Download the `ESPControlStudio-debug-apk` artifact.
+3. Download the `iot_controller-debug-apk` artifact.
 
 ## BLE configuration
 Open **Settings → Connection config**. The active settings are:
