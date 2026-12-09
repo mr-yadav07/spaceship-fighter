@@ -42,6 +42,9 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
     private val localMqtt = LocalMqttBroker.get(appCtx)
     private val links = linkedMapOf<String, Link>()
     private val byAddress = hashMapOf<String,String>()
+    // Cloud MQTT is one shared app-to-broker session; disconnecting one device
+    // must not tear down every other device using that same session.
+    private val mutedCloudDevices = mutableSetOf<String>()
     private val lock = Mutex()
     private val devicesFlow = MutableStateFlow<List<DeviceInfo>>(emptyList())
     val devices: StateFlow<List<DeviceInfo>> = devicesFlow.asStateFlow()
@@ -122,12 +125,15 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             } }
             ble.start(this)
             mqtt.start(this)
+            // Start the phone-hotspot broker before local MQTT devices attempt discovery.
+            localMqtt.start()
         }
     }
 
     private suspend fun onMqttRx(rx: Rx, local: Boolean) {
         val id=rx.source.lowercase()
         if (!id.matches(Regex("[0-9a-f]{12}"))) return
+        if (!local && lock.withLock { id in mutedCloudDevices }) return
         val source=(if(local) "localmqtt:" else "mqtt:")+id
         lock.withLock {
             val l=links[id] ?: Link(id,source,"ESP32-${id.takeLast(4)}").also { links[id]=it }
@@ -248,13 +254,22 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             val l=links[id.lowercase()] ?: return@withLock
             if(l.state==LinkState.ONLINE || l.state==LinkState.CONNECTING) return@withLock
             l.state=LinkState.CONNECTING; l.caps=null; l.waterLevel=null; l.rgb.clear(); l.switches.clear(); l.lastError=null; publish()
-            if(l.localMqttRoute) localMqtt.start() else if(l.mqttRoute) mqtt.reconnect() else ble.connect(l.address)
+            if(l.localMqttRoute) localMqtt.start()
+            else if(l.mqttRoute) {
+                mutedCloudDevices.remove(l.id)
+                if (mqtt.connected.value) {
+                    send(l,ProtocolV2.CAPS_REQUEST)
+                    send(l,ProtocolV2.STATUS_REQUEST)
+                } else mqtt.reconnect()
+            } else ble.connect(l.address)
         }
     } }
     fun disconnect(id:String) { scope.launch {
         lock.withLock { links[id.lowercase()]?.let {
             it.state=LinkState.OFFLINE; it.caps=null; it.waterLevel=null; it.rgb.clear(); it.switches.clear()
-            if(it.localMqttRoute) localMqtt.disconnect(it.id) else if(it.mqttRoute) mqtt.stop() else ble.disconnect(it.address)
+            if(it.localMqttRoute) localMqtt.disconnect(it.id)
+            else if(it.mqttRoute) mutedCloudDevices.add(it.id)
+            else ble.disconnect(it.address)
             publish()
         } }
     } }
