@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ESPControlStudio"
+rootProject.name = "iot_controller"
 include(":app")
