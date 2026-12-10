@@ -11,7 +11,6 @@ import app.espcontrol.core.RouteKind
 import app.espcontrol.data.DeviceStore
 import app.espcontrol.data.PairedDevice
 import app.espcontrol.protocol.ProtocolV2
-import app.espcontrol.security.OwnerKeyStore
 import app.espcontrol.transport.BleTransport
 import app.espcontrol.transport.Rx
 import app.espcontrol.transport.MqttTransport
@@ -33,7 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Device hub routes unchanged Protocol v2 frames over BLE or TLS MQTT. */
-class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore, private val store: DeviceStore) {
+class DeviceHub(ctx: Context, private val store: DeviceStore) {
     private val appCtx = ctx.applicationContext
     private val prefs = appCtx.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -191,7 +190,7 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
 
     private fun publish() {
         devicesFlow.value=links.values.map { l ->
-            DeviceInfo(l.id,l.name,0,false,l.paired,l.state,
+            DeviceInfo(l.id,l.name,l.paired,l.state,
                 if(l.mqttRoute || l.localMqttRoute) setOf(RouteKind.MQTT) else if(l.address.isNotBlank()) setOf(RouteKind.BLE) else emptySet(),
                 if(l.state==LinkState.ONLINE) if(l.mqttRoute || l.localMqttRoute) RouteKind.MQTT else RouteKind.BLE else null,l.caps,
                 HashMap(l.rgb),HashMap(l.switches),l.lastError,l.waterLevel)
@@ -361,26 +360,17 @@ class DeviceHub(ctx: Context, @Suppress("UNUSED_PARAMETER") keys: OwnerKeyStore,
             queue(l,"effect:$out",byteArrayOf(ProtocolV2.EFFECT_SET.toByte())+ProtocolV2.effects(listOf(ProtocolV2.EffectCommand(out,selected,128))))
         }
     } }
-    fun sendEffectData(@Suppress("UNUSED_PARAMETER") id:String,@Suppress("UNUSED_PARAMETER") effectId:Int,@Suppress("UNUSED_PARAMETER") index:Int,@Suppress("UNUSED_PARAMETER") total:Int,@Suppress("UNUSED_PARAMETER") data:ByteArray) {
-        eventFlow.tryEmit("Custom effect data is not part of BLE protocol v2")
-    }
 
     fun transportConfig():Map<String,String> = mapOf(
         "ble_service" to (prefs.getString("ble_service","a6c60001-6b9f-4d8e-a251-5bd248e8c101") ?: ""),
         "ble_command" to (prefs.getString("ble_command","a6c60002-6b9f-4d8e-a251-5bd248e8c101") ?: ""),
         "ble_events" to (prefs.getString("ble_events","a6c60003-6b9f-4d8e-a251-5bd248e8c101") ?: ""),
-        "ble_prefix" to (prefs.getString("ble_prefix","ESPC-") ?: "ESPC-"),
-        "relay_host" to "", "relay_port" to "47900", "udp_app_port" to "47901", "udp_device_port" to "47902"
+        "ble_prefix" to (prefs.getString("ble_prefix","ESPC-") ?: "ESPC-")
     )
-    fun configureTransport(service:String,command:String,events:String,prefix:String,
-        @Suppress("UNUSED_PARAMETER") relayHost:String,@Suppress("UNUSED_PARAMETER") relayPort:Int,
-        @Suppress("UNUSED_PARAMETER") udpAppPort:Int,@Suppress("UNUSED_PARAMETER") udpDevicePort:Int):Boolean {
+    fun configureTransport(service:String,command:String,events:String,prefix:String):Boolean {
         if(!ble.configure(service,command,events,prefix)) return false
         prefs.edit().putString("ble_service",service.trim()).putString("ble_command",command.trim())
             .putString("ble_events",events.trim()).putString("ble_prefix",prefix.trim()).apply()
         return true
-    }
-    fun changeOwnerKey(@Suppress("UNUSED_PARAMETER") key:String) {
-        eventFlow.tryEmit("Owner-key security was removed in BLE protocol v2")
     }
 }
