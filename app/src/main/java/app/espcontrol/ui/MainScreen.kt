@@ -495,10 +495,10 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
     val descriptions = mapOf(
         "Connected" to "Shows connected ESP devices. Open Scan to discover and connect nearby BLE devices.",
         "RGB" to "View RGB outputs, select strips, toggle power, and control colour and brightness. Firmware setup manages ESP32 GPIO and LED candidates.",
-        "Switches" to "View relay outputs and control ON/OFF state. Switch configuration controls startup and operating behaviour.",
+        "Switches" to "View relay outputs and control ON/OFF state.",
         "Colour" to "The colour disc and R, G, B channels set output colour. Channel toggles exclude an individual colour component.",
         "Brightness" to "Controls RGB brightness from 0 to 255. The current value appears beside the vertical slider.",
-        "Effect" to "Browse effects advertised by connected ESP32 devices. Theme configuration changes the app appearance."
+        "Effect" to "Browse effects advertised by connected ESP32 devices."
     )
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(620.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -531,7 +531,6 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
                     "Switches" -> {
                         T(state.selSw.size.toString() + " selected · " + state.swItems.count { it.on } + " on", 12f, C.Text)
                         PillButton("Open switch controls", 200.dp, { onOpenPanel(Panel.SWITCH) }, primary = true)
-                        PillButton("Switch configuration", 200.dp, { onOpenSheet(Sheet.SWITCH) })
                     }
                     "Colour" -> {
                         T("R " + state.r + " · G " + state.g + " · B " + state.b, 12f, C.Text)
@@ -544,7 +543,6 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
                     }
                     "Effect" -> {
                         PillButton("Effects catalogue", 190.dp, { onOpenSheet(Sheet.EFFECTS) }, primary = true)
-                        PillButton("Theme configuration", 190.dp, { onOpenSheet(Sheet.THEME) })
                     }
                 }
             }
