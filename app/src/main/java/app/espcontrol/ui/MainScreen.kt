@@ -53,12 +53,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.espcontrol.BuildConfig
 import app.espcontrol.core.DeviceInfo
 import app.espcontrol.core.LinkState
 import app.espcontrol.core.RouteKind
 
 private enum class Panel { NONE, SETTINGS, SCAN, RGB, SWITCH, MENU }
-private enum class Sheet { NONE, UI, THEME, SWITCH, DEVICES, SECURITY, SCROLL, CONNECTION, EFFECTS, FIRMWARE }
+private enum class Sheet { NONE, UI, DEVICES, SCROLL, CONNECTION, EFFECTS, FIRMWARE }
 
 @Composable
 fun MainScreen(vm: ControlViewModel) {
@@ -73,9 +74,6 @@ fun MainScreen(vm: ControlViewModel) {
     var panelOriginInfo by remember { mutableStateOf(false) }
     var revolverUi by remember { mutableStateOf(1) }
     var activePage by remember { mutableStateOf(0) }
-    var selectedTheme by remember { mutableStateOf("Dark") }
-    var switchPowerUp by remember { mutableStateOf("Last") }
-    var switchMode by remember { mutableStateOf("Toggle") }
     val revolverController = remember { RevolverController() }
     val revolverScope = rememberCoroutineScope()
 
@@ -128,7 +126,7 @@ fun MainScreen(vm: ControlViewModel) {
                 scaleX = canvasScale
                 scaleY = canvasScale
             }
-                .background(Brush.verticalGradient(when (selectedTheme) { "Light" -> listOf(Color(0xFFE9EBF2), Color(0xFFD4D8E3)); "AMOLED" -> listOf(Color.Black, Color.Black); else -> listOf(C.Bg1, C.Bg2) }))
+                .background(Brush.verticalGradient(listOf(C.Bg1, C.Bg2)))
                 .clip(RoundedCornerShape(0.dp)),
         ) {
         if (activePage == 0) {
@@ -210,10 +208,7 @@ fun MainScreen(vm: ControlViewModel) {
         AnimatedVisibility(sheet != Sheet.NONE, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             when (sheet) {
                 Sheet.UI -> UiStyleSheet(revolverUi, { revolverUi = it; closeSheet() }, closeSheet)
-                Sheet.THEME -> ThemeSheet(selectedTheme, { selectedTheme = it; closeSheet() }, closeSheet)
-                Sheet.SWITCH -> SwitchConfigSheet(s, switchPowerUp, switchMode, { switchPowerUp = it }, { switchMode = it }, { vm.setSelectedSwitches(true) }, { vm.setSelectedSwitches(false) }, closeSheet)
                 Sheet.DEVICES -> DevicesSheet(s, vm, closeSheet)
-                Sheet.SECURITY -> SecuritySheet(vm, closeSheet)
                 Sheet.CONNECTION -> ConnectionSheet(vm, closeSheet)
                 Sheet.SCROLL -> ScrollSheet(s, vm, closeSheet)
                 Sheet.EFFECTS -> EffectsSheet(s, vm, closeSheet)
@@ -608,28 +603,11 @@ private fun SideBtn(active: Boolean, onClick: () -> Unit, content: @Composable (
 }
 
 @Composable
-private fun InfoDetailPlaceholder(onClose: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(24.dp))
-                .padding(16.dp),
-        ) {
-            T("Details", 17f, weight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            T("Tap a row in Information for its description and quick actions.", 13f, C.Muted)
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-}
-
-@Composable
 private fun MenuPanel(onClose: () -> Unit, onOpen: (Sheet) -> Unit) {
     val entries = listOf(
         "Connections" to Sheet.DEVICES,
         "Firmware configuration" to Sheet.FIRMWARE,
         "Connection configuration" to Sheet.CONNECTION,
-        "Security / Owner Key" to Sheet.SECURITY,
         "Effects catalogue" to Sheet.EFFECTS,
     )
     Box(Modifier.fillMaxSize()) {
@@ -670,11 +648,8 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
         "Effects catalogue" to Sheet.EFFECTS,
         "Firmware / GPIO setup" to Sheet.FIRMWARE,
         "Connection config" to Sheet.CONNECTION,
-        "Security (Owner Key)" to Sheet.SECURITY,
         "Scroll" to Sheet.SCROLL,
         "UI style" to Sheet.UI,
-        "Theme" to Sheet.THEME,
-        "Switch config" to Sheet.SWITCH,
     )
     Revolver(
         items = items.map { (name, _) -> RevItem(name, sel = false, on = false, dot = null) } +
@@ -718,73 +693,6 @@ private fun UiStyleSheet(selected: Int, onSelect: (Int) -> Unit, onClose: () -> 
 
 
 @Composable
-private fun ThemeSheet(selected: String, onSelect: (String) -> Unit, onClose: () -> Unit) {
-    val themes = listOf("Dark" to Color(0xFF0E0F14), "Light" to Color(0xFFF2F3F7), "AMOLED" to Color.Black)
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(340.dp)
-                .clip(RoundedCornerShape(24.dp)).background(Color(0xE612141C))
-                .border(1.dp, C.Line, RoundedCornerShape(24.dp)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            T("Theme", 17f, weight = FontWeight.SemiBold)
-            themes.forEach { (name, swatch) ->
-                Row(
-                    Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if (selected == name) Color(0xFF1E2740) else Color(0xFF0E0F14))
-                        .border(2.dp, if (selected == name) C.Accent else C.Line, RoundedCornerShape(14.dp))
-                        .clickable { onSelect(name) }.padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    T(name, 15f, weight = FontWeight.Medium)
-                    Box(Modifier.size(26.dp).clip(CircleShape).background(swatch).border(1.dp, C.Muted, CircleShape))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SwitchConfigSheet(
-    s: UiState, powerUp: String, mode: String, onPowerUp: (String) -> Unit, onMode: (String) -> Unit,
-    onSelectedOn: () -> Unit, onSelectedOff: () -> Unit, onClose: () -> Unit,
-) {
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(340.dp)
-                .clip(RoundedCornerShape(24.dp)).background(Color(0xE612141C))
-                .border(1.dp, C.Line, RoundedCornerShape(24.dp)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            T("Switch", 17f, weight = FontWeight.SemiBold)
-            T("Applies to selected switches (${s.selSw.size})", 12f, C.Muted)
-            T("Power-up state", 13f, weight = FontWeight.Medium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Last", "ON", "OFF").forEach { item ->
-                    Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (powerUp == item) Color(0xFF1E2740) else C.Bg1)
-                        .border(1.dp, if (powerUp == item) C.Accent else C.Line, RoundedCornerShape(12.dp))
-                        .clickable { onPowerUp(item) }, contentAlignment = Alignment.Center) { T(item, 12f) }
-                }
-            }
-            T("Mode", 13f, weight = FontWeight.Medium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Toggle", "Momentary").forEach { item ->
-                    Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (mode == item) Color(0xFF1E2740) else C.Bg1)
-                        .border(1.dp, if (mode == item) C.Accent else C.Line, RoundedCornerShape(12.dp))
-                        .clickable { onMode(item) }, contentAlignment = Alignment.Center) { T(item, 12f) }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Selected ON", 120.dp, onSelectedOn, primary = true)
-                PillButton("Selected OFF", 120.dp, onSelectedOff)
-            }
-        }
-    }
-}
-
-@Composable
 private fun ScanPanel(s: UiState, vm: ControlViewModel, onClose: () -> Unit) {
     val scanStatus by vm.scanStatus.collectAsState()
     Box(Modifier.fillMaxSize()) {
@@ -814,7 +722,7 @@ private fun DeviceRow(d: DeviceInfo, vm: ControlViewModel) {
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             T(d.name, 14f, weight = FontWeight.Medium)
-            val routes = d.availableRoutes.joinToString(" · ") { r -> when (r) { RouteKind.LOCAL_UDP -> "WiFi"; RouteKind.BLE -> "BLE"; RouteKind.RELAY_UDP -> "Internet"; RouteKind.MQTT -> "VPS MQTT" } }
+            val routes = d.availableRoutes.joinToString(" · ") { r -> when (r) { RouteKind.BLE -> "BLE"; RouteKind.MQTT -> "MQTT" } }
             T("${d.state.name.lowercase().replaceFirstChar { it.uppercase() }}${if (routes.isNotEmpty()) " · $routes" else ""}${d.lastError?.let { " · $it" } ?: ""}", 11.5f, C.Muted)
         }
         if (d.state == LinkState.ONLINE) PillButton("Disconnect", 96.dp, { vm.disconnect(d.id) })
@@ -829,10 +737,6 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
     var command by remember { mutableStateOf(initial["ble_command"].orEmpty()) }
     var events by remember { mutableStateOf(initial["ble_events"].orEmpty()) }
     var prefix by remember { mutableStateOf(initial["ble_prefix"].orEmpty()) }
-    var relayHost by remember { mutableStateOf(initial["relay_host"].orEmpty()) }
-    var relayPort by remember { mutableStateOf(initial["relay_port"].orEmpty()) }
-    var udpAppPort by remember { mutableStateOf(initial["udp_app_port"].orEmpty()) }
-    var udpDevicePort by remember { mutableStateOf(initial["udp_device_port"].orEmpty()) }
     val brokerRunning by vm.localBrokerRunning.collectAsState()
     val cloudInitial = remember { vm.cloudConfig() }
     var cloudHost by remember { mutableStateOf(cloudInitial.host) }
@@ -848,7 +752,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             T("Connection configuration", 17f, weight = FontWeight.SemiBold)
-            T("BLE Protocol v2, phone-hotspot MQTT on port 1883, or VPS TLS MQTT. Legacy UDP and relay fields are inactive.", 11.5f, C.Muted)
+            T("BLE Protocol v2, phone-hotspot MQTT on port 1883, or VPS TLS MQTT.", 11.5f, C.Muted)
             T("LOCAL MQTT BROKER", 13f, C.Orange, weight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -864,12 +768,6 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             ConfigInput("Command characteristic UUID", command) { command = it }
             ConfigInput("Events characteristic UUID", events) { events = it }
             ConfigInput("Advertised name prefix", prefix) { prefix = it }
-            T("Legacy relay fields (unused in v2)", 13f, C.Muted, weight = FontWeight.SemiBold)
-            ConfigInput("Relay hostname / IP (blank disables)", relayHost) { relayHost = it }
-            ConfigInput("Relay UDP port", relayPort) { relayPort = it }
-            T("Legacy UDP fields (unused in v2)", 13f, C.Muted, weight = FontWeight.SemiBold)
-            ConfigInput("App listen port", udpAppPort) { udpAppPort = it }
-            ConfigInput("ESP device listen port", udpDevicePort) { udpDevicePort = it }
             T("Cloud", 13f, C.Orange, weight = FontWeight.SemiBold)
             T("The app connects to your VPS using these settings. Enter the same Owner Key in the ESP32 firmware generator. For local hotspot MQTT, the app also uses this key to authenticate ESP32 devices.", 11.5f, C.Muted)
             ConfigInput("VPS hostname (optional for local-only)", cloudHost) { cloudHost = it }
@@ -881,7 +779,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
                 PillButton("Save", 90.dp, {
                     val bleOk = vm.saveTransportConfig(mapOf(
                         "ble_service" to service, "ble_command" to command, "ble_events" to events,
-                        "ble_prefix" to prefix, "relay_host" to relayHost, "relay_port" to relayPort, "udp_app_port" to udpAppPort, "udp_device_port" to udpDevicePort,
+                        "ble_prefix" to prefix,
                     ))
                     val cloudOk = vm.saveCloudConfig(ControlViewModel.CloudConfig(
                         cloudHost, cloudPort, cloudOwnerKey
@@ -906,37 +804,6 @@ private fun ConfigInput(label: String, value: String, onChange: (String) -> Unit
                 .background(Color(0xFF0E0F14)).border(1.dp, C.Line, RoundedCornerShape(9.dp))
                 .padding(horizontal = 9.dp, vertical = 10.dp),
         )
-    }
-}
-
-@Composable
-private fun ConfigTextArea(label: String, value: String, height: androidx.compose.ui.unit.Dp, onChange: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        T(label, 10.5f, C.Muted)
-        androidx.compose.foundation.text.BasicTextField(
-            value = value, onValueChange = onChange,
-            textStyle = androidx.compose.ui.text.TextStyle(
-                color = C.Text, fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
-            ),
-            modifier = Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(9.dp))
-                .background(Color(0xFF0E0F14)).border(1.dp, C.Line, RoundedCornerShape(9.dp))
-                .padding(9.dp),
-        )
-    }
-}
-
-@Composable
-private fun SecuritySheet(vm: ControlViewModel, onClose: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(24.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            T("Owner Key", 17f, weight = FontWeight.SemiBold)
-            T("Set the MQTT Owner Key in Connection Configuration > Cloud. Enter the same key in the ESP32 firmware generator. This legacy BLE key setting is no longer used.", 12.5f, C.Muted)
-        }
     }
 }
 
