@@ -419,19 +419,15 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    fun ownerKey(): String = espApp.keys.get()
     fun transportConfig(): Map<String, String> = hub.transportConfig()
     fun saveTransportConfig(c: Map<String, String>): Boolean {
-        val port = c["relay_port"]?.toIntOrNull() ?: return false
         val ok = hub.configureTransport(
             c["ble_service"].orEmpty(), c["ble_command"].orEmpty(), c["ble_events"].orEmpty(),
-            c["ble_prefix"].orEmpty(), c["relay_host"].orEmpty(), port,
-            c["udp_app_port"]?.toIntOrNull() ?: return false, c["udp_device_port"]?.toIntOrNull() ?: return false,
+            c["ble_prefix"].orEmpty(),
         )
-        msg(if (ok) "Connection settings saved" else "Invalid UUID, prefix or relay port")
+        msg(if (ok) "Connection settings saved" else "Invalid BLE UUID or advertised name prefix")
         return ok
     }
-    fun changeOwnerKey(k: String) { espApp.keys.set(k); hub.changeOwnerKey(k); msg("Legacy local setting saved; BLE v2 does not use it") }
 
     fun setMode(m: ScrollMode) { prefs.edit().putString("mode", m.name).apply(); local.update { it.copy(mode = m) } }
     fun setSens(v: Int) {
