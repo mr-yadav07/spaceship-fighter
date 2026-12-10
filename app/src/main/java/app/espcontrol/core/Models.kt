@@ -1,9 +1,9 @@
 package app.espcontrol.core
 
-/** Routes in priority order: direct local UDP first, then BLE, then the internet relay. */
-enum class RouteKind { LOCAL_UDP, BLE, RELAY_UDP, MQTT }
+/** Active communication routes supported by the app. */
+enum class RouteKind { BLE, MQTT }
 
-enum class LinkState { OFFLINE, CONNECTING, ONLINE, UNAUTHORIZED }
+enum class LinkState { OFFLINE, CONNECTING, ONLINE }
 
 data class RgbOutput(val id: Int, val leds: Int, val name: String = "")
 data class OnOffOutput(val id: Int, val name: String = "")
@@ -38,8 +38,6 @@ data class WaterLevelState(
 data class DeviceInfo(
     val id: String,
     val name: String,
-    val type: Int,
-    val authorized: Boolean,
     val paired: Boolean,
     val state: LinkState,
     val availableRoutes: Set<RouteKind>,
