@@ -651,15 +651,16 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
         "Scroll" to Sheet.SCROLL,
         "UI style" to Sheet.UI,
     )
+    val visibleItems = items.map { (name, _) -> RevItem(name, sel = false, on = false, dot = null) } +
+        if (BuildConfig.DEBUG) listOf(RevItem("Demo data", sel = false, on = s.demo, dot = null)) else emptyList()
     Revolver(
-        items = items.map { (name, _) -> RevItem(name, sel = false, on = false, dot = null) } +
-            RevItem("Demo data", sel = false, on = s.demo, dot = null),
+        items = visibleItems,
         mode = s.mode, sens = s.sens[s.mode] ?: 0, ui = ui, finite = true, controller = controller, motionScope = motionScope,
         onName = { i ->
-            if (i == items.size) vm.setDemo(!s.demo)
+            if (BuildConfig.DEBUG && i == items.size) vm.setDemo(!s.demo)
             else items.getOrNull(i)?.second?.let(openSheet)
         },
-        onToggle = { i -> if (i == items.size) vm.setDemo(!s.demo) },
+        onToggle = { i -> if (BuildConfig.DEBUG && i == items.size) vm.setDemo(!s.demo) },
     )
 }
 
@@ -855,6 +856,7 @@ private fun EffectsSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) 
             T("Effects catalogue", 17f, weight = FontWeight.SemiBold)
             T("Names are discovered from connected ESP32 devices. A selected device runs an effect only when it advertises that name; its local effect ID is resolved independently.", 11.5f, C.Muted)
             T("${s.selRgb.size} RGB candidates selected", 11f, C.Orange, weight = FontWeight.SemiBold)
+            PillButton("STOP SELECTED EFFECTS", 190.dp, { vm.stopEffects() })
             LazyColumn(Modifier.weight(1f)) {
                 items(effects) { name ->
                     Row(
