@@ -235,8 +235,25 @@ fun MainScreen(vm: ControlViewModel) {
             },
         )
         if (panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
-                Box(Modifier.padding(end = 24.dp, bottom = 26.dp)) {
+            val backPanelHeight = when {
+                infoOpen -> 620.dp
+                sheet == Sheet.FIRMWARE -> 690.dp
+                sheet == Sheet.CONNECTION -> 590.dp
+                sheet == Sheet.DEVICES || sheet == Sheet.EFFECTS -> 520.dp
+                sheet == Sheet.SCROLL -> 340.dp
+                sheet == Sheet.UI -> 280.dp
+                panel == Panel.SCAN -> 620.dp
+                panel == Panel.MENU -> 190.dp
+                else -> 620.dp
+            }
+            Box(
+                Modifier.align(Alignment.CenterStart)
+                    .padding(start = 18.dp, end = 58.dp)
+                    .fillMaxWidth()
+                    .height(backPanelHeight),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                Box(Modifier.padding(8.dp)) {
                     BackBtn(onClick = {
                         when {
                             sheet != Sheet.NONE -> closeSheet()
@@ -896,7 +913,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(690.dp)
                 .clip(RoundedCornerShape(24.dp)).background(C.Card).border(1.dp,C.Line,RoundedCornerShape(24.dp))
-                .padding(12.dp).verticalScroll(rememberScrollState()),
+                .padding(12.dp).verticalScroll(rememberScrollState()).padding(bottom = 56.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             T("Firmware generator",17f,weight=FontWeight.SemiBold)
@@ -1021,4 +1038,3 @@ private fun DevicesSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) 
         }
     }
 }
-
