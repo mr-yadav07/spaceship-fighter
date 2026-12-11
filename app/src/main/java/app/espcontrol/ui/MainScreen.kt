@@ -164,7 +164,7 @@ fun MainScreen(vm: ControlViewModel) {
         ActionRow(18.dp, 722.dp, "Switches", s.switchSyncActive, s.swItems.isNotEmpty() && s.selSw.size == s.swItems.size, { vm.syncSwitches(centerSw) }, { vm.toggleSelectAll(false) }, { vm.powerSwitches() })
         }
         } else {
-            WaterLevelApp(s, vm)
+            WaterLevelApp(s, vm, onExit = { activePage = 0 })
         }
         if (activePage == 0) {
             Row(
@@ -288,7 +288,7 @@ fun MainScreen(vm: ControlViewModel) {
 }
 
 @Composable
-private fun WaterLevelApp(s: UiState, vm: ControlViewModel) {
+private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) {
     var page by remember { mutableStateOf(0) }
     var demo by remember { mutableStateOf(false) }
     var cloudHost by remember { mutableStateOf(vm.cloudConfig().host) }
@@ -306,13 +306,19 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel) {
 
     Column(Modifier.fillMaxSize().background(Color(0xFF07131D))) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 20.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 18.dp, top = 20.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                T("AQUA CONTROL", 18f, Color(0xFFE8F8FF), FontWeight.Bold)
-                T("WATER MANAGEMENT SYSTEM", 9f, Color(0xFF75A6B9), FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF153746))
+                    .clickable(onClick = onExit), contentAlignment = Alignment.Center) {
+                    T("‹", 25f, Color(0xFFBDEEFF), FontWeight.Bold)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    T("AQUA CONTROL", 18f, Color(0xFFE8F8FF), FontWeight.Bold)
+                    T("WATER MANAGEMENT SYSTEM", 9f, Color(0xFF75A6B9), FontWeight.SemiBold)
+                }
             }
             Row(
                 Modifier.clip(RoundedCornerShape(20.dp))
