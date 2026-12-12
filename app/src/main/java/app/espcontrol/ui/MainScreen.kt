@@ -61,7 +61,7 @@ import app.espcontrol.core.LinkState
 import app.espcontrol.core.RouteKind
 
 private enum class Panel { NONE, SETTINGS, SCAN, RGB, SWITCH, MENU }
-private enum class Sheet { NONE, UI, DEVICES, SCROLL, CONNECTION, EFFECTS, FIRMWARE }
+private enum class Sheet { NONE, UI, UI_SETTINGS, DEVICES, SCROLL, CONNECTION, EFFECTS, FIRMWARE }
 
 @Composable
 fun MainScreen(vm: ControlViewModel) {
@@ -220,6 +220,10 @@ fun MainScreen(vm: ControlViewModel) {
         AnimatedVisibility(sheet != Sheet.NONE, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             when (sheet) {
                 Sheet.UI -> UiStyleSheet(revolverUi, { revolverUi = it; closeSheet() }, closeSheet)
+                Sheet.UI_SETTINGS -> UiSettingsSheet(
+                    onFirmware = { sheet = Sheet.FIRMWARE },
+                    onUiStyle = { sheet = Sheet.UI },
+                )
                 Sheet.DEVICES -> DevicesSheet(s, vm, closeSheet)
                 Sheet.CONNECTION -> ConnectionSheet(vm, closeSheet)
                 Sheet.SCROLL -> ScrollSheet(s, vm, closeSheet)
@@ -543,7 +547,7 @@ private fun WaterSettingsPage(
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
             .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AquaText("SAMPLE DATA", 11f, Color(0xFF62D6F0), FontWeight.Bold)
+            AquaText("Demo data", 11f, Color(0xFF62D6F0), FontWeight.Bold)
             AquaText("Show sample tank and motor readings without connecting hardware.", 10f, Color(0xFF91ADBA), maxLines = 3)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 AquaText(if (demo) "Sample readings are being shown" else "Using real device readings", 12f, Color.White, FontWeight.SemiBold)
@@ -553,7 +557,7 @@ private fun WaterSettingsPage(
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
             .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AquaText("PHONE HOTSPOT CONNECTION", 11f, Color(0xFF62D6F0), FontWeight.Bold)
+            AquaText("Hotspot connection", 11f, Color(0xFF62D6F0), FontWeight.Bold)
             AquaText(if (brokerRunning) "Phone hotspot connection is running · port 1883" else "Phone hotspot connection is stopped", 11f, Color(0xFF91ADBA), maxLines = 2)
             PillButton(if (brokerRunning) "STOP BROKER" else "START BROKER", 138.dp,
                 { if (brokerRunning) onBrokerStop() else onBrokerStart() }, primary = !brokerRunning)
@@ -561,11 +565,11 @@ private fun WaterSettingsPage(
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
             .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AquaText("INTERNET SERVER CONNECTION", 11f, Color(0xFF62D6F0), FontWeight.Bold)
+            AquaText("Internet connection", 11f, Color(0xFF62D6F0), FontWeight.Bold)
             AquaText("Set the internet server address used by the water controller. Use the same Owner Key configured for your ESP32.", 10f, Color(0xFF91ADBA), maxLines = 4)
             ConfigInput("Server address", cloudHost, onHost)
-            ConfigInput("Secure connection port", cloudPort, onPort)
-            ConfigInput("Device owner key", ownerKey, onOwnerKey)
+            ConfigInput("TLS port", cloudPort, onPort)
+            ConfigInput("Owner key", ownerKey, onOwnerKey)
             PillButton("SAVE SERVER SETTINGS", 180.dp, onSave, primary = true)
             if (message.isNotBlank()) AquaText(message, 10f, Color(0xFF70DDBB))
         }
@@ -743,7 +747,7 @@ private fun SideBtn(active: Boolean, onClick: () -> Unit, content: @Composable (
 private fun MenuPanel(onClose: () -> Unit, onOpen: (Sheet) -> Unit) {
     val entries = listOf(
         "Connections" to Sheet.DEVICES,
-        "Firmware configuration" to Sheet.FIRMWARE,
+        "UI Settings" to Sheet.UI_SETTINGS,
         "Connection configuration" to Sheet.CONNECTION,
         "Effects catalogue" to Sheet.EFFECTS,
     )
@@ -783,10 +787,9 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
     val items = listOf(
         "Devices" to Sheet.DEVICES,
         "Effects catalogue" to Sheet.EFFECTS,
-        "Firmware / GPIO setup" to Sheet.FIRMWARE,
+        "UI Settings" to Sheet.UI_SETTINGS,
         "Connection config" to Sheet.CONNECTION,
         "Scroll" to Sheet.SCROLL,
-        "UI style" to Sheet.UI,
     )
     val visibleItems = items.map { (name, _) -> RevItem(name, sel = false, on = false, dot = null) } +
         if (BuildConfig.DEBUG) listOf(RevItem("Demo data", sel = false, on = s.demo, dot = null)) else emptyList()
@@ -799,6 +802,31 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
         },
         onToggle = { i -> if (BuildConfig.DEBUG && i == items.size) vm.setDemo(!s.demo) },
     )
+}
+
+@Composable
+private fun UiSettingsSheet(onFirmware: () -> Unit, onUiStyle: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(22.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            T("UI Settings", 17f, weight = FontWeight.SemiBold)
+            listOf("Firmware configuration" to onFirmware, "UI style" to onUiStyle).forEach { (label, action) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .background(Color(0x12FFFFFF)).clickable(onClick = action).padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    T(label, 13f, weight = FontWeight.Medium)
+                    T("›", 18f, C.Muted)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -891,7 +919,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
         ) {
             T("Connection configuration", 17f, weight = FontWeight.SemiBold)
             T("BLE Protocol v2, phone-hotspot MQTT on port 1883, or VPS TLS MQTT.", 11.5f, C.Muted)
-            T("LOCAL MQTT BROKER", 13f, C.Orange, weight = FontWeight.SemiBold)
+            T("Hotspot connection", 13f, C.Orange, weight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     T(if (brokerRunning) "Broker is running · Port 1883" else "Broker is stopped", 12f, if (brokerRunning) C.Green else C.Muted, FontWeight.SemiBold)
@@ -906,11 +934,11 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             ConfigInput("Command characteristic UUID", command) { command = it }
             ConfigInput("Events characteristic UUID", events) { events = it }
             ConfigInput("Advertised name prefix", prefix) { prefix = it }
-            T("Cloud", 13f, C.Orange, weight = FontWeight.SemiBold)
+            T("Internet connection", 13f, C.Orange, weight = FontWeight.SemiBold)
             T("The app connects to your VPS using these settings. Enter the same Owner Key in the ESP32 firmware generator. For local hotspot MQTT, the app also uses this key to authenticate ESP32 devices.", 11.5f, C.Muted)
-            ConfigInput("VPS hostname (optional for local-only)", cloudHost) { cloudHost = it }
-            ConfigInput("MQTT TLS port", cloudPort) { cloudPort = it }
-            ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it }
+            ConfigInput("Server address", cloudHost) { cloudHost = it }
+            ConfigInput("TLS port", cloudPort) { cloudPort = it }
+            ConfigInput("Owner key", cloudOwnerKey) { cloudOwnerKey = it }
             T("The app verifies the VPS TLS certificate using Android's trusted certificate store.", 10.5f, C.Muted)
             if (error.isNotBlank()) T(error, 11f, C.Danger)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1043,11 +1071,11 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             ConfigInput("ESP32 display name",deviceName){deviceName=it; generated=""}
             T("ESP32 network configuration",12f,C.Orange,FontWeight.SemiBold)
             T("These settings are embedded in this ESP32 firmware only. Enter the VPS hostname and TLS port, phone-hotspot Wi-Fi credentials, and the Owner Key shared with the app.",10.5f,C.Muted)
-            ConfigInput("VPS hostname (blank for local-only)", cloudHost) { cloudHost = it; generated = "" }
-            ConfigInput("MQTT TLS port", cloudPort) { cloudPort = it; generated = "" }
+            ConfigInput("Server address", cloudHost) { cloudHost = it; generated = "" }
+            ConfigInput("TLS port", cloudPort) { cloudPort = it; generated = "" }
             ConfigInput("ESP32 Wi-Fi SSID", wifiSsid) { wifiSsid = it; generated = "" }
             ConfigInput("ESP32 Wi-Fi password", wifiPassword) { wifiPassword = it; generated = "" }
-            ConfigInput("Owner Key", cloudOwnerKey) { cloudOwnerKey = it; generated = "" }
+            ConfigInput("Owner key", cloudOwnerKey) { cloudOwnerKey = it; generated = "" }
             T("Device ID is generated automatically from the ESP32 hardware MAC. TLS Root CA is embedded in the generated firmware.",10.5f,C.Muted)
             T("Enable the phone hotspot and use its SSID/password here. ESP32 connects to the phone gateway at port 1883; if local MQTT is unavailable for 6 seconds it switches to VPS TLS when configured. Without Wi-Fi credentials it uses BLE. Use the ESP32 Arduino Core built-in BLE API (BLE.h); no separate BLE library is required. Install PubSubClient and Adafruit NeoPixel.",10.5f,C.Warn)
             T("Preset effects included in this firmware",11.5f,C.Muted,FontWeight.SemiBold)
