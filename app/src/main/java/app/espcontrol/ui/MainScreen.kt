@@ -288,6 +288,36 @@ fun MainScreen(vm: ControlViewModel) {
 }
 
 @Composable
+private fun AquaText(
+    text: String, size: Float = 13f, color: Color = Color(0xFFE4F8FF),
+    weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, maxLines: Int = 2,
+) {
+    var showFullText by remember(text) { mutableStateOf(false) }
+    T(text, size, color, weight, modifier.clickable { showFullText = true }, maxLines)
+    if (showFullText) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showFullText = false }) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF102936)).border(1.dp, Color(0xFF24546A), RoundedCornerShape(20.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    androidx.compose.material3.Text(
+                        text = text,
+                        color = Color(0xFFE4F8FF),
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontSize = size.sp, fontWeight = weight,
+                        ),
+                    )
+                }
+                PillButton("CLOSE", 100.dp, { showFullText = false }, primary = true)
+            }
+        }
+    }
+}
+
+@Composable
 private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) {
     var page by remember { mutableStateOf(0) }
     var demo by remember { mutableStateOf(false) }
@@ -313,22 +343,21 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF153746))
                     .clickable(onClick = onExit), contentAlignment = Alignment.Center) {
-                    T("‹", 25f, Color(0xFFBDEEFF), FontWeight.Bold)
+                    AquaText("‹", 25f, Color(0xFFBDEEFF), FontWeight.Bold)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    T("AQUA CONTROL", 18f, Color(0xFFE8F8FF), FontWeight.Bold)
-                    T("WATER MANAGEMENT SYSTEM", 9f, Color(0xFF75A6B9), FontWeight.SemiBold)
+                    AquaText("AQUA CONTROL", 18f, Color(0xFFE8F8FF), FontWeight.Bold)
+                    AquaText("WATER MANAGEMENT SYSTEM", 9f, Color(0xFF75A6B9), FontWeight.SemiBold)
                 }
             }
             Row(
                 Modifier.clip(RoundedCornerShape(20.dp))
-                    .background(if (connected || demo) Color(0xFF123B38) else Color(0xFF302A1D))
                     .padding(horizontal = 11.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(if (connected || demo) Color(0xFF4BE0B2) else Color(0xFFFFC36B)))
-                T(if (demo) "DEMO" else if (connected) "ONLINE" else "OFFLINE", 9f, if (connected || demo) Color(0xFF4BE0B2) else Color(0xFFFFC36B), FontWeight.Bold)
+                AquaText(if (demo) "DEMO" else if (connected) "ONLINE" else "OFFLINE", 9f, if (connected || demo) Color(0xFF4BE0B2) else Color(0xFFFFC36B), FontWeight.Bold)
             }
         }
         Crossfade(targetState = page, animationSpec = tween(240), label = "water-app-pages", modifier = Modifier.weight(1f)) { active ->
@@ -390,8 +419,8 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    T(when (index) { 0 -> "◉"; 1 -> "⌁"; else -> "⚙" }, 16f, if (page == index) Color(0xFF63D8F5) else Color(0xFF7795A5), FontWeight.Bold)
-                    T(label, 8f, if (page == index) Color(0xFFBDEEFF) else Color(0xFF7795A5), FontWeight.Bold)
+                    AquaText(when (index) { 0 -> "◉"; 1 -> "⌁"; else -> "⚙" }, 16f, if (page == index) Color(0xFF63D8F5) else Color(0xFF7795A5), FontWeight.Bold)
+                    AquaText(label, 8f, if (page == index) Color(0xFFBDEEFF) else Color(0xFF7795A5), FontWeight.Bold)
                 }
             }
         }
@@ -425,12 +454,12 @@ private fun WaterDashboard(
                     Modifier.fillMaxWidth().fillMaxHeight(level / 100f)
                         .background(Brush.verticalGradient(listOf(Color(0xFF78E8FF), Color(0xFF0879B9)))),
                 )
-                T("$level%", 23f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+                AquaText("$level%", 23f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                T("TANK CAPACITY", 10f, Color(0xFF91B8C9), FontWeight.Bold)
-                T(if (water == null) "—" else "$level%", 38f, Color.White, FontWeight.Bold)
-                T(when { water == null -> "Awaiting telemetry"; level >= 95 -> "Tank nearly full"; level <= 10 -> "Water critically low"; else -> "Water level stable" }, 11f, Color(0xFFB9D9E9))
+                AquaText("TANK CAPACITY", 10f, Color(0xFF91B8C9), FontWeight.Bold)
+                AquaText(if (water == null) "—" else "$level%", 38f, Color.White, FontWeight.Bold)
+                AquaText(when { water == null -> "Awaiting telemetry"; level >= 95 -> "Tank nearly full"; level <= 10 -> "Water critically low"; else -> "Water level stable" }, 11f, Color(0xFFB9D9E9))
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF29495A))) {
                     Box(Modifier.fillMaxWidth(level / 100f).fillMaxHeight().clip(CircleShape).background(Color(0xFF58D8F5)))
                 }
@@ -449,7 +478,7 @@ private fun WaterDashboard(
             WaterActionButton("STOP MOTOR", connected && water != null && water.motorOn, onStop, modifier = Modifier.weight(1f))
         }
         WaterActionButton("REFRESH TELEMETRY", connected && !demo, onRefresh, modifier = Modifier.fillMaxWidth())
-        T(if (demo) "Demo telemetry is simulated locally; no motor command is sent." else "Live readings and motor commands use the selected MQTT controller.", 10f, Color(0xFF7899A9))
+        AquaText(if (demo) "Demo telemetry is simulated locally; no motor command is sent." else "Live readings and motor commands use the selected MQTT controller.", 10f, Color(0xFF7899A9))
     }
 }
 
@@ -458,8 +487,8 @@ private fun WaterMetric(label: String, value: String, modifier: Modifier = Modif
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
         .border(1.dp, Color(0xFF1F4353), RoundedCornerShape(18.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        T(label, 9f, Color(0xFF7FA5B5), FontWeight.Bold)
-        T(value, 15f, Color(0xFFE4F8FF), FontWeight.Bold)
+        AquaText(label, 9f, Color(0xFF7FA5B5), FontWeight.Bold)
+        AquaText(value, 15f, Color(0xFFE4F8FF), FontWeight.Bold)
     }
 }
 
@@ -467,12 +496,12 @@ private fun WaterMetric(label: String, value: String, modifier: Modifier = Modif
 private fun WaterDevicesPage(devices: List<DeviceInfo>, selectedId: String?, vm: ControlViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        T("CONTROLLERS", 18f, Color(0xFFE4F8FF), FontWeight.Bold)
-        T("Only MQTT-capable water controllers are listed here.", 11f, Color(0xFF7899A9))
+        AquaText("CONTROLLERS", 18f, Color(0xFFE4F8FF), FontWeight.Bold)
+        AquaText("Only MQTT-capable water controllers are listed here.", 11f, Color(0xFF7899A9))
         if (devices.isEmpty()) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF102936)).padding(18.dp)) {
-                T("No MQTT controller found", 14f, Color.White, FontWeight.SemiBold)
-                T("Start the local broker or configure cloud MQTT, then connect your ESP32.", 11f, Color(0xFF91ADBA))
+                AquaText("No MQTT controller found", 14f, Color.White, FontWeight.SemiBold)
+                AquaText("Start the local broker or configure cloud MQTT, then connect your ESP32.", 11f, Color(0xFF91ADBA))
             }
         }
         devices.forEach { device ->
@@ -483,10 +512,10 @@ private fun WaterDevicesPage(devices: List<DeviceInfo>, selectedId: String?, vm:
                 .clickable { vm.selectWaterDevice(device.id) }.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    T(device.name, 13f, Color.White, FontWeight.SemiBold)
-                    T(device.state.name, 9f, if (device.state == LinkState.ONLINE) Color(0xFF4BE0B2) else Color(0xFFFFC36B), FontWeight.Bold)
+                    AquaText(device.name, 13f, Color.White, FontWeight.SemiBold)
+                    AquaText(device.state.name, 9f, if (device.state == LinkState.ONLINE) Color(0xFF4BE0B2) else Color(0xFFFFC36B), FontWeight.Bold)
                 }
-                T(if (chosen) "SELECTED CONTROLLER" else "TAP TO SELECT", 9f, Color(0xFF80B1C4), FontWeight.Bold)
+                AquaText(if (chosen) "SELECTED CONTROLLER" else "TAP TO SELECT", 9f, Color(0xFF80B1C4), FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WaterActionButton(if (device.state == LinkState.ONLINE) "DISCONNECT" else "CONNECT",
                         device.state != LinkState.CONNECTING, { if (device.state == LinkState.ONLINE) vm.disconnect(device.id) else vm.connect(device.id) },
@@ -509,35 +538,35 @@ private fun WaterSettingsPage(
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        T("WATER APP SETTINGS", 18f, Color(0xFFE4F8FF), FontWeight.Bold)
+        AquaText("WATER APP SETTINGS", 18f, Color(0xFFE4F8FF), FontWeight.Bold)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
             .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            T("DEMO TELEMETRY", 11f, Color(0xFF62D6F0), FontWeight.Bold)
-            T("Show sample tank and motor readings without connecting hardware.", 10f, Color(0xFF91ADBA))
+            AquaText("DEMO TELEMETRY", 11f, Color(0xFF62D6F0), FontWeight.Bold)
+            AquaText("Show sample tank and motor readings without connecting hardware.", 10f, Color(0xFF91ADBA))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                T(if (demo) "Demo data enabled" else "Live data mode", 12f, Color.White, FontWeight.SemiBold)
+                AquaText(if (demo) "Demo data enabled" else "Live data mode", 12f, Color.White, FontWeight.SemiBold)
                 PillButton(if (demo) "DISABLE" else "ENABLE", 94.dp, { onDemo(!demo) }, primary = !demo)
             }
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
             .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            T("LOCAL MQTT", 11f, Color(0xFF62D6F0), FontWeight.Bold)
-            T(if (brokerRunning) "Phone broker running · port 1883" else "Phone broker stopped", 11f, Color(0xFF91ADBA))
+            AquaText("LOCAL MQTT", 11f, Color(0xFF62D6F0), FontWeight.Bold)
+            AquaText(if (brokerRunning) "Phone broker running · port 1883" else "Phone broker stopped", 11f, Color(0xFF91ADBA))
             PillButton(if (brokerRunning) "STOP BROKER" else "START BROKER", 138.dp,
                 { if (brokerRunning) onBrokerStop() else onBrokerStart() }, primary = !brokerRunning)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
             .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            T("CLOUD MQTT · TLS", 11f, Color(0xFF62D6F0), FontWeight.Bold)
-            T("Configure the VPS broker used by the water controller.", 10f, Color(0xFF91ADBA))
-            ConfigInput("Broker hostname", cloudHost, onHost)
-            ConfigInput("TLS port", cloudPort, onPort)
-            ConfigInput("Owner Key", ownerKey, onOwnerKey)
-            PillButton("SAVE CONNECTION", 150.dp, onSave, primary = true)
-            if (message.isNotBlank()) T(message, 10f, Color(0xFF70DDBB))
+            AquaText("CLOUD MQTT · TLS", 11f, Color(0xFF62D6F0), FontWeight.Bold)
+            AquaText("Configure the VPS broker used by the water controller.", 10f, Color(0xFF91ADBA))
+            ConfigInput("Server address", cloudHost, onHost)
+            ConfigInput("Secure connection port", cloudPort, onPort)
+            ConfigInput("Device owner key", ownerKey, onOwnerKey)
+            PillButton("SAVE SERVER SETTINGS", 180.dp, onSave, primary = true)
+            if (message.isNotBlank()) AquaText(message, 10f, Color(0xFF70DDBB))
         }
     }
 }
@@ -550,7 +579,7 @@ private fun WaterActionButton(label: String, enabled: Boolean, onClick: () -> Un
         .border(1.dp, if (enabled && primary) C.Accent else C.Line, RoundedCornerShape(11.dp))
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center) {
-        T(label, 9.5f, if (enabled && primary) C.Accent else if (enabled) C.Text else C.Muted, FontWeight.SemiBold)
+        AquaText(label, 9.5f, if (enabled && primary) C.Accent else if (enabled) C.Text else C.Muted, FontWeight.SemiBold)
     }
 }
 
@@ -610,7 +639,7 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
         "Effect" to "Browse effects advertised by connected ESP32 devices."
     )
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(620.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth().height(620.dp).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 T(if (topic.isEmpty()) "INFORMATION GUIDE" else topic, 17f, weight = FontWeight.SemiBold)
                 T("‹", 26f, C.Muted, modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 8.dp))
@@ -620,11 +649,11 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
                 listOf("Connected", "RGB", "Switches", "Colour", "Brightness", "Effect").forEach { key ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x142A2D3A)).clickable { onTopic(key) }.padding(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { T(key, 14f, weight = FontWeight.SemiBold); T("›", 19f, C.Muted) }
-                        T(descriptions[key] ?: "", 11f, C.Muted, modifier = Modifier.padding(top = 3.dp), maxLines = 2)
+                        T(descriptions[key] ?: "", 11f, C.Muted, modifier = Modifier.padding(top = 3.dp), maxLines = 8)
                     }
                 }
             } else {
-                T(descriptions[topic] ?: "Information about this control.", 13f, C.Muted)
+                T(descriptions[topic] ?: "Information about this control.", 13f, C.Muted, modifier = Modifier.fillMaxWidth(), maxLines = 12)
                 when (topic) {
                     "Connected" -> {
                         T(connected.toString() + " device(s) connected", 12f, C.Text)
