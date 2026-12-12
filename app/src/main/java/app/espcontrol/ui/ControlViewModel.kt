@@ -433,15 +433,37 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         cloudPrefs.getString("cloud_port", "8883").orEmpty(),
         cloudPrefs.getString("cloud_owner_key", "").orEmpty(),
     )
+    fun isCloudConfigValid(c: CloudConfig): Boolean {
+        val host = c.host.trim()
+        val key = c.ownerKey.trim()
+        val allBlank = host.isBlank() && key.isBlank()
+        val port = c.port.toIntOrNull() ?: return false
+        if (port !in 1..65535) return false
+        if (!allBlank && (host.isBlank() || key.isBlank())) return false
+        return !(host.contains("://") || host.any { it.isWhitespace() } || host.contains("/") || host.contains(":"))
+    }
+
+    fun isTransportConfigValid(c: Map<String, String>): Boolean {
+        val service = runCatching { java.util.UUID.fromString(c["ble_service"].orEmpty().trim()) }.getOrNull() ?: return false
+        val command = runCatching { java.util.UUID.fromString(c["ble_command"].orEmpty().trim()) }.getOrNull() ?: return false
+        val events = runCatching { java.util.UUID.fromString(c["ble_events"].orEmpty().trim()) }.getOrNull() ?: return false
+        return service != command && service != events && command != events && c["ble_prefix"].orEmpty().trim().isNotEmpty()
+    }
+
+    fun saveConnectionSettings(transport: Map<String, String>, cloud: CloudConfig): Boolean {
+        if (!isTransportConfigValid(transport) || !isCloudConfigValid(cloud)) return false
+        val transportSaved = saveTransportConfig(transport)
+        val cloudSaved = saveCloudConfig(cloud)
+        return transportSaved && cloudSaved
+    }
+
     fun saveCloudConfig(c: CloudConfig): Boolean {
+        if (!isCloudConfigValid(c)) return false
         val host = c.host.trim()
         val key = c.ownerKey.trim()
         val allBlank = host.isBlank() && key.isBlank()
         val previousOwnerKey = cloudPrefs.getString("cloud_owner_key", "").orEmpty()
-        val port = c.port.toIntOrNull() ?: return false
-        if (port !in 1..65535) return false
-        if (!allBlank && (host.isBlank() || key.isBlank())) return false
-        if (host.contains("://") || host.any { it.isWhitespace() } || host.contains("/") || host.contains(":")) return false
+        val port = c.port.toInt()
         cloudPrefs.edit()
             .putString("cloud_host", host)
             .putString("cloud_port", port.toString())
