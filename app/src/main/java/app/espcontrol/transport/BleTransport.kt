@@ -107,7 +107,7 @@ class BleTransport(private val ctx: Context) : Transport {
         val cmd = runCatching { UUID.fromString(command.trim()) }.getOrNull() ?: return false
         val evt = runCatching { UUID.fromString(events.trim()) }.getOrNull() ?: return false
         val pfx = prefix.trim()
-        if (pfx.isEmpty()) return false
+        if (pfx.isEmpty() || svc == cmd || svc == evt || cmd == evt) return false
         prefs.edit().putString("ble_service", svc.toString()).putString("ble_command", cmd.toString())
             .putString("ble_events", evt.toString()).putString("ble_prefix", pfx).apply()
         serviceUuid = svc; commandUuid = cmd; eventsUuid = evt; namePrefix = pfx
