@@ -1025,7 +1025,11 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
                     val cloudOk = vm.saveCloudConfig(ControlViewModel.CloudConfig(
                         cloudHost, cloudPort, cloudOwnerKey
                     ))
-                    error = if (bleOk && cloudOk) "" else "Enter an Owner key and server address to enable the internet connection."
+                    error = when {
+                        !bleOk -> "Check BLE UUIDs: service, command and events must be valid and different."
+                        !cloudOk -> "Check server address, TLS port (1–65535) and Owner key. Clear both server address and Owner key to disable internet connection."
+                        else -> ""
+                    }
                 }, primary = true)
             }
         }
