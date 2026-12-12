@@ -44,6 +44,7 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
     // Cloud MQTT is one shared app-to-broker session; disconnecting one device
     // must not tear down every other device using that same session.
     private val mutedCloudDevices = mutableSetOf<String>()
+    private val mutedLocalDevices = mutableSetOf<String>()
     private val lock = Mutex()
     private val devicesFlow = MutableStateFlow<List<DeviceInfo>>(emptyList())
     val devices: StateFlow<List<DeviceInfo>> = devicesFlow.asStateFlow()
@@ -78,6 +79,10 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
                     ids.forEach { rawId ->
                         val id=rawId.lowercase()
                         if (!id.matches(Regex("[0-9a-f]{12}"))) return@forEach
+                        if (id in mutedLocalDevices) {
+                            localMqtt.disconnect(id)
+                            return@forEach
+                        }
                         val source="localmqtt:"+id
                         val l=links[id] ?: Link(id,source,"ESP32-${id.takeLast(4)}").also { links[id]=it }
                         l.address=source; l.localMqttRoute=true; l.mqttRoute=false
@@ -132,7 +137,7 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
     private suspend fun onMqttRx(rx: Rx, local: Boolean) {
         val id=rx.source.lowercase()
         if (!id.matches(Regex("[0-9a-f]{12}"))) return
-        if (!local && lock.withLock { id in mutedCloudDevices }) return
+        if (lock.withLock { if (local) id in mutedLocalDevices else id in mutedCloudDevices }) return
         val source=(if(local) "localmqtt:" else "mqtt:")+id
         lock.withLock {
             val l=links[id] ?: Link(id,source,"ESP32-${id.takeLast(4)}").also { links[id]=it }
@@ -254,9 +259,16 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
             if(l.state==LinkState.ONLINE || l.state==LinkState.CONNECTING) return@withLock
             l.state=LinkState.CONNECTING; l.caps=null; l.waterLevel=null; l.rgb.clear(); l.switches.clear(); l.lastError=null; publish()
             if(l.localMqttRoute) {
+                mutedLocalDevices.remove(l.id)
                 if (!localMqtt.isRunning.value) {
                     l.state=LinkState.OFFLINE
                     l.lastError="Start the local MQTT broker in Connection settings first"
+                    publish()
+                } else if (l.id in localMqtt.connected.value) {
+                    send(l,ProtocolV2.CAPS_REQUEST)
+                    send(l,ProtocolV2.STATUS_REQUEST)
+                } else {
+                    l.lastError="Waiting for ESP32 to reconnect to the phone hotspot"
                     publish()
                 }
             } else if(l.mqttRoute) {
@@ -271,8 +283,10 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
     fun disconnect(id:String) { scope.launch {
         lock.withLock { links[id.lowercase()]?.let {
             it.state=LinkState.OFFLINE; it.caps=null; it.waterLevel=null; it.rgb.clear(); it.switches.clear()
-            if(it.localMqttRoute) localMqtt.disconnect(it.id)
-            else if(it.mqttRoute) mutedCloudDevices.add(it.id)
+            if(it.localMqttRoute) {
+                mutedLocalDevices.add(it.id)
+                localMqtt.disconnect(it.id)
+            } else if(it.mqttRoute) mutedCloudDevices.add(it.id)
             else ble.disconnect(it.address)
             publish()
         } }
@@ -281,6 +295,7 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
         lock.withLock {
             val key=id.lowercase()
             mutedCloudDevices.remove(key)
+            mutedLocalDevices.remove(key)
             links.remove(key)?.let { if(!it.mqttRoute && !it.localMqttRoute) ble.disconnect(it.address) }
             persist(); publish()
         }
