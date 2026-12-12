@@ -21,7 +21,7 @@ enum class AppTheme(val id: Int, val title: String, val description: String) {
     }
 }
 
-private data class Palette(
+data class Palette(
     val isLight: Boolean,
     val bg1: Color, val bg2: Color, val card: Color, val cardAlt: Color,
     val text: Color, val muted: Color, val accent: Color, val accentSoft: Color, val onAccent: Color,
