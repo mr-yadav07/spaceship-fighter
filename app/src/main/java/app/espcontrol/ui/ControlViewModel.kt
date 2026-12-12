@@ -62,6 +62,12 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
     private val cloudPrefs = app.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
     val lightTheme = MutableStateFlow(prefs.getBoolean("light_theme", false))
+    val revolverUi = MutableStateFlow(prefs.getInt("revolver_ui", 1).coerceIn(1, 2))
+    fun setRevolverUi(value: Int) {
+        val safe = value.coerceIn(1, 2)
+        prefs.edit().putInt("revolver_ui", safe).apply()
+        revolverUi.value = safe
+    }
     val waterDemo = MutableStateFlow(prefs.getBoolean("water_demo", false))
     fun setWaterDemo(enabled: Boolean) {
         prefs.edit().putBoolean("water_demo", enabled).apply()
