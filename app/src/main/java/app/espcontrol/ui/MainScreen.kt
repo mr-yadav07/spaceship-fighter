@@ -75,7 +75,7 @@ fun MainScreen(vm: ControlViewModel) {
     var infoTopic by remember { mutableStateOf("") }
     var sheetOrigin by remember { mutableStateOf(Panel.NONE) }
     var panelOriginInfo by remember { mutableStateOf(false) }
-    var revolverUi by remember { mutableStateOf(1) }
+    val revolverUi by vm.revolverUi.collectAsState()
     var activePage by remember { mutableStateOf(0) }
     val revolverController = remember { RevolverController() }
     val revolverScope = rememberCoroutineScope()
@@ -220,7 +220,7 @@ fun MainScreen(vm: ControlViewModel) {
         }
         AnimatedVisibility(sheet != Sheet.NONE, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             when (sheet) {
-                Sheet.UI -> UiStyleSheet(revolverUi, { revolverUi = it; closeSheet() }, closeSheet)
+                Sheet.UI -> UiStyleSheet(revolverUi, { vm.setRevolverUi(it); closeSheet() }, closeSheet)
                 Sheet.UI_SETTINGS -> UiSettingsSheet(
                     lightTheme = lightTheme,
                     onUiStyle = { sheet = Sheet.UI },
