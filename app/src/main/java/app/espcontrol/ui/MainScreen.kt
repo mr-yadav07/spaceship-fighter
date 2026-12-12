@@ -371,7 +371,7 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
         Crossfade(targetState = page, animationSpec = tween(240), label = "water-app-pages", modifier = Modifier.weight(1f)) { active ->
             when (active) {
                 0 -> WaterDashboard(
-                    water, connected, demo,
+                    water, connected && !demo, demo,
                     onStart = { if (!demo) vm.setMotor(true) },
                     onStop = { if (!demo) vm.setMotor(false) },
                     onRefresh = { if (!demo) vm.refreshWaterLevel() },
