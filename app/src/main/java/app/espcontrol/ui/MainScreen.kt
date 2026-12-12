@@ -68,7 +68,7 @@ private enum class Sheet { NONE, UI, UI_SETTINGS, THEME, FIRMWARE, DEVICES, SCRO
 @Composable
 fun MainScreen(vm: ControlViewModel) {
     val s by vm.ui.collectAsState()
-    val lightTheme by vm.lightTheme.collectAsState()
+    val themeId by vm.themeId.collectAsState()
     var panel by remember { mutableStateOf(Panel.NONE) }
     var sheet by remember { mutableStateOf(Sheet.NONE) }
     var settingsSheet by remember { mutableStateOf(Sheet.NONE) }
@@ -79,20 +79,32 @@ fun MainScreen(vm: ControlViewModel) {
     var panelOriginInfo by remember { mutableStateOf(false) }
     val revolverUi by vm.revolverUi.collectAsState()
     var activePage by remember { mutableStateOf(0) }
+    var waterPage by remember { mutableStateOf(0) }
+    var parentSheet by remember { mutableStateOf(Sheet.NONE) }
     val revolverController = remember { RevolverController() }
     val revolverScope = rememberCoroutineScope()
 
-    BackHandler(enabled = panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
-        when {
-            sheet != Sheet.NONE -> {
-                sheet = Sheet.NONE
-                panel = when (sheetOrigin) {
-                    Panel.SETTINGS -> Panel.SETTINGS
-                    Panel.MENU -> Panel.MENU
-                    else -> Panel.NONE
-                }
-                if (sheetOrigin == Panel.NONE) infoOpen = true
+    val closeSheet: () -> Unit = {
+        if (parentSheet != Sheet.NONE) {
+            sheet = parentSheet
+            parentSheet = Sheet.NONE
+        } else {
+            sheet = Sheet.NONE
+            panel = when (sheetOrigin) {
+                Panel.SETTINGS -> Panel.SETTINGS
+                Panel.MENU -> Panel.MENU
+                else -> Panel.NONE
             }
+            if (sheetOrigin == Panel.NONE) infoOpen = true
+        }
+    }
+
+    BackHandler(enabled = activePage == 1 || panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
+        when {
+            activePage == 1 -> {
+                if (waterPage != 0) waterPage = 0 else activePage = 0
+            }
+            sheet != Sheet.NONE -> closeSheet()
             panel != Panel.NONE -> {
                 panel = Panel.NONE
                 if (panelOriginInfo) infoOpen = true
@@ -168,7 +180,7 @@ fun MainScreen(vm: ControlViewModel) {
         ActionRow(18.dp, 722.dp, "Switches", s.switchSyncActive, s.swItems.isNotEmpty() && s.selSw.size == s.swItems.size, { vm.syncSwitches(centerSw) }, { vm.toggleSelectAll(false) }, { vm.powerSwitches() })
         }
         } else {
-            WaterLevelApp(s, vm, onExit = { activePage = 0 })
+            WaterLevelApp(s, vm, page = waterPage, onPageChange = { waterPage = it }, onExit = { activePage = 0; waterPage = 0 })
         }
         if (activePage == 0) {
             Row(
@@ -198,7 +210,7 @@ fun MainScreen(vm: ControlViewModel) {
         if (panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
             Box(
                 Modifier.fillMaxSize().background(Color(0x50101420))
-                    .clickable { panel = Panel.NONE; sheet = Sheet.NONE; infoOpen = false },
+                    .clickable { panel = Panel.NONE; sheet = Sheet.NONE; parentSheet = Sheet.NONE; infoOpen = false; infoTopic = ""; panelOriginInfo = false },
             )
         }
 
@@ -215,20 +227,15 @@ fun MainScreen(vm: ControlViewModel) {
         AnimatedVisibility(infoOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             InfoDetailPanel(topic = infoTopic, state = s, connected = connected, onBack = { if (infoTopic.isNotEmpty()) infoTopic = "" else infoOpen = false }, onTopic = { infoTopic = it }, onOpenSheet = { sheetOrigin = Panel.NONE; sheet = it }, onOpenPanel = { panelOriginInfo = true; infoOpen = false; panel = it })
         }
-        val closeSheet: () -> Unit = {
-            sheet = Sheet.NONE
-            panel = when (sheetOrigin) { Panel.SETTINGS -> Panel.SETTINGS; Panel.MENU -> Panel.MENU; else -> Panel.NONE }
-            if (sheetOrigin == Panel.NONE) infoOpen = true
-        }
         AnimatedVisibility(sheet != Sheet.NONE, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             when (sheet) {
                 Sheet.UI -> UiStyleSheet(revolverUi, { vm.setRevolverUi(it); closeSheet() }, closeSheet)
                 Sheet.UI_SETTINGS -> UiSettingsSheet(
-                    lightTheme = lightTheme,
-                    onUiStyle = { sheet = Sheet.UI },
-                    onTheme = { sheet = Sheet.THEME },
+                    onFirmware = { parentSheet = Sheet.UI_SETTINGS; sheet = Sheet.FIRMWARE },
+                    onUiStyle = { parentSheet = Sheet.UI_SETTINGS; sheet = Sheet.UI },
+                    onTheme = { parentSheet = Sheet.UI_SETTINGS; sheet = Sheet.THEME },
                 )
-                Sheet.THEME -> ThemeSheet(lightTheme = lightTheme, onSelect = { vm.setLightTheme(it); closeSheet() })
+                Sheet.THEME -> ThemeSheet(selectedTheme = themeId, onSelect = { vm.setTheme(it); closeSheet() })
                 Sheet.DEVICES -> DevicesSheet(s, vm, closeSheet)
                 Sheet.CONNECTION -> ConnectionSheet(vm, closeSheet)
                 Sheet.SCROLL -> ScrollSheet(s, vm, closeSheet)
@@ -255,44 +262,6 @@ fun MainScreen(vm: ControlViewModel) {
                 else { sheet = Sheet.NONE; panel = Panel.MENU }
             },
         )
-        if (panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
-            val backPanelHeight = when {
-                infoOpen -> 620.dp
-                sheet == Sheet.FIRMWARE -> 690.dp
-                sheet == Sheet.CONNECTION -> 590.dp
-                sheet == Sheet.DEVICES || sheet == Sheet.EFFECTS -> 520.dp
-                sheet == Sheet.SCROLL -> 340.dp
-                sheet == Sheet.UI -> 280.dp
-                panel == Panel.SCAN -> 620.dp
-                panel == Panel.MENU -> 190.dp
-                else -> 620.dp
-            }
-            Box(
-                Modifier.align(Alignment.CenterStart)
-                    .padding(start = 18.dp, end = 58.dp)
-                    .fillMaxWidth()
-                    .height(backPanelHeight),
-                contentAlignment = Alignment.BottomEnd,
-            ) {
-                Box(Modifier.padding(8.dp)) {
-                    BackBtn(onClick = {
-                        when {
-                            sheet != Sheet.NONE -> closeSheet()
-                            panel != Panel.NONE -> {
-                                panel = Panel.NONE
-                                if (panelOriginInfo) infoOpen = true
-                                panelOriginInfo = false
-                                settingsSheet = Sheet.NONE
-                                menuSheet = Sheet.NONE
-                            }
-                            infoOpen -> {
-                                if (infoTopic.isNotEmpty()) infoTopic = "" else infoOpen = false
-                            }
-                        }
-                    })
-                }
-            }
-        }
         }
     }
 }
@@ -642,9 +611,7 @@ private fun centerItem(items: List<OutItem>): OutItem? = items.firstOrNull { it.
 @Composable
 private fun InfoCard(s: UiState, connected: Int, centerRgb: OutItem?, centerSw: OutItem?, onOpen: () -> Unit, onTopic: (String) -> Unit) {
     Column(Modifier.offset(58.dp, 48.dp).width(274.dp).height(236.dp)
-        .shadow(28.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp))
-        .background(Brush.verticalGradient(listOf(Color(0x12FFFFFF), Color(0x06FFFFFF))))
-        .border(1.dp, C.Line, RoundedCornerShape(28.dp)).clickable(onClick = onOpen)
+        .clickable(onClick = onOpen)
         .padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             T("INFORMATION", 11f, C.Muted, FontWeight.SemiBold)
@@ -659,7 +626,7 @@ private fun InfoCard(s: UiState, connected: Int, centerRgb: OutItem?, centerSw: 
         InfoRow("Colour", "R " + s.r + " · G " + s.g + " · B " + s.b, { onTopic("Colour") })
         InfoRow("Brightness", (s.br * 100 / 255).toString() + "%", { onTopic("Brightness") })
         Spacer(Modifier.weight(1f))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x18FFFFFF)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(C.LineSoft))
         T(s.msg, 12f, C.Warn, modifier = Modifier.padding(top = 2.dp))
     }
 }
@@ -708,7 +675,7 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
                     "RGB" -> {
                         T(state.selRgb.size.toString() + " selected · " + state.rgbItems.count { it.on } + " on", 12f, C.Text)
                         PillButton("Open RGB controls", 190.dp, { onOpenPanel(Panel.RGB) }, primary = true)
-                        PillButton("Firmware configuration", 210.dp, { onOpenSheet(Sheet.FIRMWARE) }, primary = true)
+                        PillButton("UI Settings", 150.dp, { onOpenSheet(Sheet.UI_SETTINGS) }, primary = true)
                         PillButton("Effects catalogue", 190.dp, { onOpenSheet(Sheet.EFFECTS) })
                     }
                     "Switches" -> {
@@ -788,7 +755,6 @@ private fun MenuPanel(onClose: () -> Unit, onOpen: (Sheet) -> Unit) {
     val entries = listOf(
         "Connections" to Sheet.DEVICES,
         "UI Settings" to Sheet.UI_SETTINGS,
-        "Firmware configuration" to Sheet.FIRMWARE,
         "Hotspot / internet connection" to Sheet.CONNECTION,
         "Effects catalogue" to Sheet.EFFECTS,
     )
@@ -829,20 +795,19 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
         "Devices" to Sheet.DEVICES,
         "Effects catalogue" to Sheet.EFFECTS,
         "UI Settings" to Sheet.UI_SETTINGS,
-        "Firmware configuration" to Sheet.FIRMWARE,
         "Hotspot / internet connection" to Sheet.CONNECTION,
         "Scroll" to Sheet.SCROLL,
     )
     val visibleItems = items.map { (name, _) -> RevItem(name, sel = false, on = false, dot = null) } +
-        if (BuildConfig.DEBUG) listOf(RevItem("Demo data", sel = false, on = s.demo, dot = null)) else emptyList()
+        listOf(RevItem("Demo data", sel = false, on = s.demo, dot = null))
     Revolver(
         items = visibleItems,
         mode = s.mode, sens = s.sens[s.mode] ?: 0, ui = ui, finite = true, controller = controller, motionScope = motionScope,
         onName = { i ->
-            if (BuildConfig.DEBUG && i == items.size) vm.setDemo(!s.demo)
+            if (i == items.size) vm.setDemo(!s.demo)
             else items.getOrNull(i)?.second?.let(openSheet)
         },
-        onToggle = { i -> if (BuildConfig.DEBUG && i == items.size) vm.setDemo(!s.demo) },
+        onToggle = { i -> if (i == items.size) vm.setDemo(!s.demo) },
     )
 }
 
