@@ -321,7 +321,7 @@ private fun WaterLevelApp(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(36.dp).clip(CircleShape).background(C.AquaSurfaceAlt)
-                    .clickable(onClick = onExit), contentAlignment = Alignment.Center) {
+                    .clickable { if (page != 0) onPageChange(0) else onExit() }, contentAlignment = Alignment.Center) {
                     AquaText("‹", 25f, C.AquaText, FontWeight.Bold)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -452,11 +452,11 @@ private fun WaterDashboard(
                     Modifier.fillMaxWidth().fillMaxHeight((animatedLevel / 100f).coerceIn(0f, 1f))
                         .background(Brush.verticalGradient(listOf(C.WaterTop, C.WaterBottom))),
                 )
-                AquaText("$level%", 23f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+                AquaText("$level%", 23f, C.AquaText, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 AquaText("TANK LEVEL", 10f, C.AquaMuted, FontWeight.Bold)
-                AquaText(if (water == null) "—" else "$level%", 38f, Color.White, FontWeight.Bold)
+                AquaText(if (water == null) "—" else "$level%", 38f, C.AquaText, FontWeight.Bold)
                 AquaText(when { water == null -> "Awaiting telemetry"; level >= 95 -> "Tank nearly full"; level <= 10 -> "Water critically low"; else -> "Water level stable" }, 11f, C.AquaText)
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(C.AquaTrack)) {
                     Box(Modifier.fillMaxWidth(level / 100f).fillMaxHeight().clip(CircleShape).background(C.AquaAccent))
@@ -510,7 +510,7 @@ private fun WaterDevicesPage(devices: List<DeviceInfo>, selectedId: String?, vm:
         AquaText("Only MQTT-capable water controllers are listed here.", 11f, C.AquaMuted)
         if (devices.isEmpty()) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.AquaSurface).padding(18.dp)) {
-                AquaText("No MQTT controller found", 14f, Color.White, FontWeight.SemiBold)
+                AquaText("No MQTT controller found", 14f, C.AquaText, FontWeight.SemiBold)
                 AquaText("Start the local broker or configure cloud MQTT, then connect your ESP32.", 11f, C.AquaMuted)
             }
         }
@@ -522,7 +522,7 @@ private fun WaterDevicesPage(devices: List<DeviceInfo>, selectedId: String?, vm:
                 .clickable { vm.selectWaterDevice(device.id) }.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AquaText(device.name, 13f, Color.White, FontWeight.SemiBold)
+                    AquaText(device.name, 13f, C.AquaText, FontWeight.SemiBold)
                     AquaText(device.state.name, 9f, if (device.state == LinkState.ONLINE) C.AquaGood else C.AquaWarn, FontWeight.Bold)
                 }
                 AquaText(if (chosen) "SELECTED CONTROLLER" else "TAP TO SELECT", 9f, C.AquaMuted, FontWeight.Bold)
@@ -559,7 +559,7 @@ private fun WaterSettingsPage(
             AquaText("Demo data", 11f, C.AquaAccent, FontWeight.Bold)
             AquaText("Show sample tank and motor readings without connecting hardware.", 10f, C.AquaMuted, maxLines = 3)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                AquaText(if (demo) "Sample readings are being shown" else "Using real device readings", 12f, Color.White, FontWeight.SemiBold)
+                AquaText(if (demo) "Sample readings are being shown" else "Using real device readings", 12f, C.AquaText, FontWeight.SemiBold)
                 PillButton(if (demo) "DISABLE" else "ENABLE", 94.dp, { onDemo(!demo) }, primary = !demo)
             }
         }
