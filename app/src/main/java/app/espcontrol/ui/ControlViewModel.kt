@@ -133,6 +133,9 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        val waterDevice = devs.firstOrNull { it.id == l.selectedWaterDeviceId && RouteKind.MQTT in it.availableRoutes }
+            ?: devs.firstOrNull { RouteKind.MQTT in it.availableRoutes && it.state == LinkState.ONLINE }
+            ?: devs.firstOrNull { RouteKind.MQTT in it.availableRoutes }
         return UiState(
             devices = devs, rgbItems = rgb, swItems = sw,
             selRgb = l.selRgb.filter { k -> rgb.any { it.key == k } }.toSet(),
@@ -141,8 +144,8 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             msg = l.msg, mode = l.mode, sens = l.sens, demo = l.demo,
             rgbSyncActive = l.rgbSyncSnapshots != null,
             switchSyncActive = l.switchSyncSnapshots != null,
-            waterLevel = devs.firstOrNull { it.id == l.selectedWaterDeviceId && RouteKind.MQTT in it.availableRoutes && it.state == LinkState.ONLINE }?.waterLevel,
-            waterLevelDeviceId = l.selectedWaterDeviceId?.takeIf { id -> devs.any { it.id == id && RouteKind.MQTT in it.availableRoutes } },
+            waterLevel = waterDevice?.takeIf { it.state == LinkState.ONLINE }?.waterLevel,
+            waterLevelDeviceId = waterDevice?.id,
         )
     }
 
@@ -375,7 +378,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     fun setMotor(on: Boolean) {
         val state = ui.value
         val id = state.waterLevelDeviceId
-        if (id == null || state.waterLevel == null) { msg("Select a connected water-level controller with live telemetry"); return }
+        if (id == null) { msg("Select an MQTT water-level controller"); return }
         val device = state.devices.firstOrNull { it.id == id }
         if (device?.state != LinkState.ONLINE) { msg("Water controller is disconnected"); return }
         hub.setMotor(id,on)
