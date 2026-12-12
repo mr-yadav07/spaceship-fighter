@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -51,7 +52,7 @@ object C {
 
 @Composable
 fun EspTheme(light: Boolean = false, content: @Composable () -> Unit) {
-    C.apply(light)
+    SideEffect { C.apply(light) }
     MaterialTheme(
         colorScheme = if (light) lightColorScheme(
             primary = C.Accent, background = C.Bg2, surface = C.Bg2,
