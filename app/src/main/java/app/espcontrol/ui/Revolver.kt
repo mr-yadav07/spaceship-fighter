@@ -231,6 +231,7 @@ fun Revolver(
                             if (curMode == ScrollMode.FREE) {
                                 val instant = deltaItems / dt
                                 freeVelocity = if (first) instant else freeVelocity * 0.55f + instant * 0.45f
+                                first = false
                             }
                             ch.consume()
                         }
