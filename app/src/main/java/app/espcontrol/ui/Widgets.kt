@@ -175,7 +175,7 @@ fun HSlider(
             val top = 24.dp.toPx()
             drawRoundRect(C.Track, Offset(0f, top), Size(size.width, th), CornerRadius(th / 2))
             drawRoundRect(fill, Offset(0f, top), Size(size.width * frac, th), CornerRadius(th / 2))
-            drawCircle(Color.White, 14.dp.toPx(), Offset(size.width * frac, top + th / 2))
+            drawCircle(C.Text, 14.dp.toPx(), Offset(size.width * frac, top + th / 2))
         }
         if (showBadge) {
             Box(
@@ -209,7 +209,7 @@ fun VSlider(value: Int, max: Int, onChange: (Int) -> Unit, modifier: Modifier = 
             Brush.verticalGradient(listOf(C.Text, C.Muted)),
             Offset(x, size.height * (1f - frac)), Size(tw, size.height * frac), CornerRadius(tw / 2),
         )
-        drawCircle(Color.White, 14.dp.toPx(), Offset(size.width / 2f, size.height * (1f - frac)))
+        drawCircle(C.Text, 14.dp.toPx(), Offset(size.width / 2f, size.height * (1f - frac)))
     }
 }
 
@@ -220,7 +220,7 @@ fun ChannelButton(letter: String, on: Boolean, color: Color, fg: Color, onClick:
     Box(
         modifier.size(30.dp).clip(CircleShape)
             .background(if (on) color else Color.Transparent)
-            .border(2.dp, if (on) color else Color(0x38FFFFFF), CircleShape)
+            .border(2.dp, if (on) color else C.Line, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { T(letter, 12f, if (on) fg else C.Muted, FontWeight.Bold) }
@@ -230,17 +230,17 @@ fun ChannelButton(letter: String, on: Boolean, color: Color, fg: Color, onClick:
 fun PillButton(label: String, width: Dp, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false) {
     Box(
         modifier.width(width).height(38.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (primary) C.Accent else Color(0x0FFFFFFF))
-            .border(1.dp, if (primary) C.Accent else Color(0x24FFFFFF), RoundedCornerShape(12.dp))
+            .background(if (primary) C.Accent else C.Track)
+            .border(1.dp, if (primary) C.Accent else C.Line, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { T(label, 12f, if (primary) Color(0xFF0E0F14) else C.Text, FontWeight.Medium) }
+    ) { T(label, 12f, if (primary) C.OnAccent else C.Text, FontWeight.Medium) }
 }
 
 @Composable
 fun BackBtn(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        modifier.size(46.dp).clip(CircleShape).background(Color(0x14FFFFFF)).border(1.dp, Color(0x2EFFFFFF), CircleShape).clickable(onClick = onClick),
+        modifier.size(46.dp).clip(CircleShape).background(C.Track).border(1.dp, C.Line, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(22.dp)) {
