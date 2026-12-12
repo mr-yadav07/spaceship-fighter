@@ -61,7 +61,7 @@ import app.espcontrol.core.LinkState
 import app.espcontrol.core.RouteKind
 
 private enum class Panel { NONE, SETTINGS, SCAN, RGB, SWITCH, MENU }
-private enum class Sheet { NONE, UI, UI_SETTINGS, DEVICES, SCROLL, CONNECTION, EFFECTS, FIRMWARE }
+private enum class Sheet { NONE, UI, UI_SETTINGS, FIRMWARE, DEVICES, SCROLL, CONNECTION, EFFECTS }
 
 @Composable
 fun MainScreen(vm: ControlViewModel) {
@@ -220,10 +220,7 @@ fun MainScreen(vm: ControlViewModel) {
         AnimatedVisibility(sheet != Sheet.NONE, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             when (sheet) {
                 Sheet.UI -> UiStyleSheet(revolverUi, { revolverUi = it; closeSheet() }, closeSheet)
-                Sheet.UI_SETTINGS -> UiSettingsSheet(
-                    onFirmware = { sheet = Sheet.FIRMWARE },
-                    onUiStyle = { sheet = Sheet.UI },
-                )
+                Sheet.UI_SETTINGS -> UiSettingsSheet(onUiStyle = { sheet = Sheet.UI })
                 Sheet.DEVICES -> DevicesSheet(s, vm, closeSheet)
                 Sheet.CONNECTION -> ConnectionSheet(vm, closeSheet)
                 Sheet.SCROLL -> ScrollSheet(s, vm, closeSheet)
@@ -748,6 +745,7 @@ private fun MenuPanel(onClose: () -> Unit, onOpen: (Sheet) -> Unit) {
     val entries = listOf(
         "Connections" to Sheet.DEVICES,
         "UI Settings" to Sheet.UI_SETTINGS,
+        "Firmware configuration" to Sheet.FIRMWARE,
         "Hotspot / internet connection" to Sheet.CONNECTION,
         "Effects catalogue" to Sheet.EFFECTS,
     )
@@ -805,7 +803,7 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
 }
 
 @Composable
-private fun UiSettingsSheet(onFirmware: () -> Unit, onUiStyle: () -> Unit) {
+private fun UiSettingsSheet(onUiStyle: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
@@ -814,16 +812,23 @@ private fun UiSettingsSheet(onFirmware: () -> Unit, onUiStyle: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             T("UI Settings", 17f, weight = FontWeight.SemiBold)
-            listOf("Firmware configuration" to onFirmware, "UI style" to onUiStyle).forEach { (label, action) ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .background(Color(0x12FFFFFF)).clickable(onClick = action).padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    T(label, 13f, weight = FontWeight.Medium)
-                    T("›", 18f, C.Muted)
+            T("Customize the app appearance and controls.", 11.5f, C.Muted)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x12FFFFFF))
+                .clickable(onClick = onUiStyle).padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T("UI options", 13f, weight = FontWeight.Medium)
+                    T("Choose the revolver layout.", 10.5f, C.Muted)
                 }
+                T("›", 18f, C.Muted)
+            }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x12FFFFFF)).padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T("Theme", 13f, weight = FontWeight.Medium)
+                    T("Current app theme: Dark", 10.5f, C.Muted)
+                }
+                T("DARK", 10f, C.Orange, FontWeight.Bold)
             }
         }
     }
