@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import app.espcontrol.ui.ControlViewModel
 import app.espcontrol.ui.EspTheme
 import app.espcontrol.ui.MainScreen
@@ -21,6 +22,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val lightTheme = vm.lightTheme.collectAsState().value
             val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
                 (application as EspApp).hub.onPermissionsChanged()
             }
@@ -32,7 +34,7 @@ class MainActivity : ComponentActivity() {
                 }
                 launcher.launch(perms)
             }
-            EspTheme { MainScreen(vm) }
+            EspTheme(lightTheme) { MainScreen(vm) }
         }
     }
 }
