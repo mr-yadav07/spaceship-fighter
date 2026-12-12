@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -342,7 +344,7 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
     ) else liveWater
     val connected = selected?.state == LinkState.ONLINE
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF07131D))) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF07131D)).statusBarsPadding().navigationBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 18.dp, top = 20.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
