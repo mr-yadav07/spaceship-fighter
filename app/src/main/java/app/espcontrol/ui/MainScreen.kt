@@ -539,30 +539,30 @@ private fun WaterSettingsPage(
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AquaText("WATER APP SETTINGS", 18f, Color(0xFFE4F8FF), FontWeight.Bold)
+        AquaText("SETTINGS", 18f, Color(0xFFE4F8FF), FontWeight.Bold)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
             .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AquaText("DEMO TELEMETRY", 11f, Color(0xFF62D6F0), FontWeight.Bold)
-            AquaText("Show sample tank and motor readings without connecting hardware.", 10f, Color(0xFF91ADBA))
+            AquaText("SAMPLE DATA", 11f, Color(0xFF62D6F0), FontWeight.Bold)
+            AquaText("Show sample tank and motor readings without connecting hardware.", 10f, Color(0xFF91ADBA), maxLines = 3)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                AquaText(if (demo) "Demo data enabled" else "Live data mode", 12f, Color.White, FontWeight.SemiBold)
+                AquaText(if (demo) "Sample readings are being shown" else "Using real device readings", 12f, Color.White, FontWeight.SemiBold)
                 PillButton(if (demo) "DISABLE" else "ENABLE", 94.dp, { onDemo(!demo) }, primary = !demo)
             }
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
             .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AquaText("LOCAL MQTT", 11f, Color(0xFF62D6F0), FontWeight.Bold)
-            AquaText(if (brokerRunning) "Phone broker running · port 1883" else "Phone broker stopped", 11f, Color(0xFF91ADBA))
+            AquaText("PHONE HOTSPOT CONNECTION", 11f, Color(0xFF62D6F0), FontWeight.Bold)
+            AquaText(if (brokerRunning) "Phone hotspot connection is running · port 1883" else "Phone hotspot connection is stopped", 11f, Color(0xFF91ADBA), maxLines = 2)
             PillButton(if (brokerRunning) "STOP BROKER" else "START BROKER", 138.dp,
                 { if (brokerRunning) onBrokerStop() else onBrokerStart() }, primary = !brokerRunning)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
             .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AquaText("CLOUD MQTT · TLS", 11f, Color(0xFF62D6F0), FontWeight.Bold)
-            AquaText("Configure the VPS broker used by the water controller.", 10f, Color(0xFF91ADBA))
+            AquaText("INTERNET SERVER CONNECTION", 11f, Color(0xFF62D6F0), FontWeight.Bold)
+            AquaText("Set the internet server address used by the water controller. Use the same Owner Key configured for your ESP32.", 10f, Color(0xFF91ADBA), maxLines = 4)
             ConfigInput("Server address", cloudHost, onHost)
             ConfigInput("Secure connection port", cloudPort, onPort)
             ConfigInput("Device owner key", ownerKey, onOwnerKey)
@@ -580,7 +580,7 @@ private fun WaterActionButton(label: String, enabled: Boolean, onClick: () -> Un
         .border(1.dp, if (enabled && primary) C.Accent else C.Line, RoundedCornerShape(11.dp))
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center) {
-        AquaText(label, 9.5f, if (enabled && primary) C.Accent else if (enabled) C.Text else C.Muted, FontWeight.SemiBold)
+        T(label, 9.5f, if (enabled && primary) C.Accent else if (enabled) C.Text else C.Muted, FontWeight.SemiBold)
     }
 }
 
