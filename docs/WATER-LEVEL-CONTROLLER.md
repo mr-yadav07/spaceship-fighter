@@ -2,13 +2,13 @@
 
 ## Scope and ownership
 
-The Water Level Controller is Page 2 of the Android app. The existing RGB Controller remains Page 1 and retains its existing RGB protocol, controls, and state model.
+The Water Level Controller is Page 2 of the Android app. It is MQTT-only. The existing RGB Controller remains Page 1 and retains its existing RGB protocol, controls, and state model.
 
-This feature uses the repository's existing binary Protocol V2 frame envelope over the existing BLE and MQTT transports. It does not introduce JSON, a new transport, or a replacement protocol.
+Aqua Control uses the existing binary Protocol V2 frame envelope over MQTT only. The RGB Controller continues to support BLE and MQTT. Aqua does not scan or connect to water controllers over BLE.
 
 **Firmware Code Generator is intentionally out of scope.** Do not add water-level candidates, motor GPIO fields, sensor configuration, or generated water-level code to `FirmwareCodeGenerator.kt` or its UI. The water-level ESP32 firmware is authored and maintained separately.
 
-The ESP32 owns all hardware and safety behavior:
+The generic RGB/Switch Firmware Code Generator and universal RGB firmware do not implement `MOTOR_SET` or `WATER_LEVEL`. A separate water-level ESP32 firmware is required; it must implement this contract before Aqua Control can operate a motor. The repository currently documents this integration contract but does not provide sensor- or motor-specific firmware because those details are board-specific.\n\nThe ESP32 owns all hardware and safety behavior:
 - Sensor sampling and conversion to percentage.
 - Motor relay/driver GPIO and electrical behavior.
 - Automatic fill/stop decisions.
@@ -26,7 +26,7 @@ The Android app only sends a manual motor request and displays telemetry reporte
 | `DeviceHub.kt` | Route motor command through the connected device's active BLE/MQTT transport; accept telemetry |
 | `ControlViewModel.kt` | Persist the selected water-controller device and expose discovery/connection/control actions |
 | `MainScreen.kt` | Page 2 tank display, motor status, controls and time values |
-| `BleTransport.kt` / MQTT transports | Carry the unchanged binary Protocol V2 frames |
+| `MqttTransport.kt` / `LocalMqttBroker.kt` | Carry the unchanged binary Protocol V2 frames for Aqua Control |
  
 No water-level-specific GPIO or sensor details belong in the Android app.
 
@@ -79,7 +79,7 @@ Validation:
 
 ### Transport and feedback
 
-Both BLE and MQTT carry the same complete Protocol V2 frame bytes. No transport-specific water-level JSON is allowed.
+Aqua Control sends and receives complete Protocol V2 frame bytes over MQTT only. No transport-specific water-level JSON is allowed.
 
 The ESP32 should publish WATER_LEVEL:
 - After the app requests a status snapshot (see below).
@@ -94,13 +94,13 @@ A command does not update the displayed motor state. Only a valid WATER_LEVEL fr
 
 - Horizontal swipe moves between Page 1 (RGB) and Page 2 (Water Level Controller); bottom page indicators also switch pages.
 - Page 1's RGB layout and controls are not to be redesigned as part of this feature.
-- Page 2 lists discovered/paired ESP32 devices even while disconnected, lets the user select a motor controller, scan, connect, disconnect, or forget it.
+- Page 2 lists MQTT-discovered/paired ESP32 devices even while disconnected and lets the user explicitly select, connect, disconnect, or forget one. BLE scanning is not part of Aqua Control.
 - The selected device is persisted across app restarts. A connected device is recognized as a water controller only after it sends valid WATER_LEVEL telemetry.
 - Page 2 displays tank percentage and a proportional tank fill visual.
 - Page 2 displays actual motor state, last motor start age, current motor runtime, and remaining fill estimate.
 - Manual ON/OFF buttons send MOTOR_SET requests to the selected live water-level controller.
 - Sending a command must not optimistically change the displayed motor status.
-- Device discovery and selection remain available without a connection. Motor controls remain visible but disabled until the selected device is connected and has supplied valid water-level telemetry.
+- Device discovery and selection remain available without a connection. Motor controls remain visible but disabled until the explicitly selected MQTT device is connected and has supplied valid water-level telemetry.
 - If no live water-level telemetry is available, show an unavailable state rather than zero or demo/fabricated values.
 - Refresh requests the existing STATUS_REQUEST; it does not fabricate telemetry.
 
@@ -148,6 +148,6 @@ Not allowed for this feature:
 - MOTOR_SET payload is exactly one byte and binary.
 - UI motor state changes only after ESP32 telemetry.
 - STATUS_REQUEST results in a water-level snapshot from compatible firmware.
-- Both BLE and MQTT carry the same binary frames.
+- Aqua Control carries the same binary frames over MQTT (phone-hotspot local broker or cloud TLS broker).
 - Firmware Code Generator source and UI remain unchanged.
 - Hardware safety behavior is verified on the target ESP32 before operating a real motor.
