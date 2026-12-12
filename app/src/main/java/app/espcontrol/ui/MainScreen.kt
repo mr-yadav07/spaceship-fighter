@@ -393,7 +393,7 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
                     brokerRunning = vm.localBrokerRunning.collectAsState().value,
                 )
                 else -> WaterSettingsPage(
-                    demo = demo, onDemo = { demo = it },
+                    demo = demo, onDemo = { vm.setWaterDemo(it) },
                     cloudHost = cloudHost, onHost = { cloudHost = it },
                     cloudPort = cloudPort, onPort = { cloudPort = it },
                     ownerKey = ownerKey, onOwnerKey = { ownerKey = it },
@@ -484,7 +484,7 @@ private fun WaterDashboard(
                 AquaText("$level%", 23f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                AquaText("TANK CAPACITY", 10f, Color(0xFF91B8C9), FontWeight.Bold)
+                AquaText("TANK LEVEL", 10f, Color(0xFF91B8C9), FontWeight.Bold)
                 AquaText(if (water == null) "—" else "$level%", 38f, Color.White, FontWeight.Bold)
                 AquaText(when { water == null -> "Awaiting telemetry"; level >= 95 -> "Tank nearly full"; level <= 10 -> "Water critically low"; else -> "Water level stable" }, 11f, Color(0xFFB9D9E9))
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF29495A))) {
