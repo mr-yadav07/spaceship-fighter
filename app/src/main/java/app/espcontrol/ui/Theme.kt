@@ -24,7 +24,7 @@ enum class AppTheme(val id: Int, val title: String, val description: String) {
 private data class Palette(
     val isLight: Boolean,
     val bg1: Color, val bg2: Color, val card: Color, val cardAlt: Color,
-    val text: Color, val muted: Color, val accent: Color, val accentSoft: Color,
+    val text: Color, val muted: Color, val accent: Color, val accentSoft: Color, val onAccent: Color,
     val orange: Color, val green: Color, val red: Color, val greenChannel: Color, val blueChannel: Color,
     val off: Color, val warn: Color, val danger: Color, val line: Color, val track: Color,
     val glass: Color, val overlay: Color, val sideActive: Color, val lineSoft: Color,
@@ -37,7 +37,7 @@ private data class Palette(
 private object Palettes {
     val midnight = Palette(
         false, Color(0xFF161924), Color(0xFF0B0C10), Color(0xFF1E212D), Color(0xFF282D3B),
-        Color(0xFFF2F3F7), Color(0xFF9AA0B2), Color(0xFF7AA2FF), Color(0x267AA2FF),
+        Color(0xFFF2F3F7), Color(0xFF9AA0B2), Color(0xFF7AA2FF), Color(0x267AA2FF), Color(0xFF0A1020),
         Color(0xFFFF9B00), Color(0xFF4ADE80), Color(0xFFFF3B30), Color(0xFF34C759), Color(0xFF3B6BFF),
         Color(0xFF4A4D5A), Color(0xFFFFB454), Color(0xFFFF8A80), Color(0x24FFFFFF), Color(0x1AFFFFFF),
         Color(0xB812141C), Color(0x50101420), Color(0xFF1E2740), Color(0x18FFFFFF),
@@ -49,7 +49,7 @@ private object Palettes {
 
     val amoled = Palette(
         false, Color(0xFF000000), Color(0xFF000000), Color(0xFF080A0D), Color(0xFF11161B),
-        Color(0xFFF4FAF9), Color(0xFF899994), Color(0xFF00DCC2), Color(0x2600DCC2),
+        Color(0xFFF4FAF9), Color(0xFF899994), Color(0xFF00DCC2), Color(0x2600DCC2), Color(0xFF00110E),
         Color(0xFFFFC857), Color(0xFF62F5B0), Color(0xFFFF665C), Color(0xFF4CE0A0), Color(0xFF65BFFF),
         Color(0xFF3B4645), Color(0xFFFFD166), Color(0xFFFF837B), Color(0x3324E8CE), Color(0x1FBAFFF2),
         Color(0xE6000000), Color(0x99000000), Color(0xFF092522), Color(0x1F00DCC2),
@@ -61,7 +61,7 @@ private object Palettes {
 
     val light = Palette(
         true, Color(0xFFE9EEF6), Color(0xFFF7F9FC), Color(0xFFFFFFFF), Color(0xFFEFF3F8),
-        Color(0xFF17243A), Color(0xFF5B687D), Color(0xFF315FCB), Color(0x26315FCB),
+        Color(0xFF17243A), Color(0xFF5B687D), Color(0xFF315FCB), Color(0x26315FCB), Color.White,
         Color(0xFF9B5700), Color(0xFF16834A), Color(0xFFC62828), Color(0xFF218A54), Color(0xFF315FCB),
         Color(0xFF9BA7B7), Color(0xFF965000), Color(0xFFB3261E), Color(0x261B2E4B), Color(0x141B2E4B),
         Color(0xF2FFFFFF), Color(0x550F1B2D), Color(0xFFDCE7F8), Color(0x1F17243A),
@@ -73,7 +73,7 @@ private object Palettes {
 
     val ocean = Palette(
         false, Color(0xFF0B3540), Color(0xFF05232D), Color(0xFF103B47), Color(0xFF174B58),
-        Color(0xFFE8FAFC), Color(0xFF93B9C2), Color(0xFF39D9C8), Color(0x2639D9C8),
+        Color(0xFFE8FAFC), Color(0xFF93B9C2), Color(0xFF39D9C8), Color(0x2639D9C8), Color(0xFF052C30),
         Color(0xFFF4BE6A), Color(0xFF65E0A7), Color(0xFFFF6B67), Color(0xFF40C994), Color(0xFF5DB7F2),
         Color(0xFF42636A), Color(0xFFFFC477), Color(0xFFFF918D), Color(0x2E9AE0E7), Color(0x1F9AE0E7),
         Color(0xE6092630), Color(0x6600151D), Color(0xFF15515A), Color(0x1F9AE0E7),
@@ -100,6 +100,7 @@ object C {
 
     val Accent get() = palette.accent
     val AccentSoft get() = palette.accentSoft
+    val OnAccent get() = palette.onAccent
     val Orange get() = palette.orange
     val Muted get() = palette.muted
     val Text get() = palette.text
@@ -155,9 +156,9 @@ fun EspTheme(themeId: Int = 0, content: @Composable () -> Unit) {
             outline = palette.line,
         ) else darkColorScheme(
             primary = palette.accent,
-            onPrimary = Color(0xFF071018),
+            onPrimary = palette.onAccent,
             secondary = palette.orange,
-            onSecondary = Color(0xFF101010),
+            onSecondary = palette.onAccent,
             background = palette.bg2,
             onBackground = palette.text,
             surface = palette.card,
