@@ -53,4 +53,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.paho.mqtt)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation("junit:junit:4.13.2")
 }
