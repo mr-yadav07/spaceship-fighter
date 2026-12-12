@@ -310,7 +310,10 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
     fun stopLocalBroker() {
         appCtx.stopService(android.content.Intent(appCtx, app.espcontrol.transport.LocalMqttBrokerService::class.java))
     }
-    fun reconnectCloud() { mqtt.reconnect(); localMqtt.resetConnections() }
+    fun reconnectCloud(resetLocalConnections: Boolean = false) {
+        mqtt.reconnect()
+        if (resetLocalConnections) localMqtt.resetConnections()
+    }
 
     fun setRgb(id:String,out:Int,r:Int,g:Int,b:Int) { setRgbs(id, listOf(ProtocolV2.RgbCommand(out,r.coerceIn(0,255),g.coerceIn(0,255),b.coerceIn(0,255),255,true))) }
     fun setRgbs(id:String, values:List<ProtocolV2.RgbCommand>) {
