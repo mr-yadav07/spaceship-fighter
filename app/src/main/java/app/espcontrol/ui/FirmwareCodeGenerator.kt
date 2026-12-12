@@ -53,7 +53,8 @@ object FirmwareCodeGenerator {
         require(cloud.host.isBlank() || (cloudPort != null && cloudPort in 1..65535)) { "MQTT TLS port must be 1–65535." }
         val cloudEnabled = cloud.host.isNotBlank()
         val localEnabled = cloud.wifiSsid.isNotBlank()
-        require(!cloudEnabled || (!cloud.host.contains("://") && !cloud.host.contains("/") && !cloud.host.any { it.isWhitespace() })) {
+        require(!cloudEnabled || (!cloud.host.contains("://") && !cloud.host.contains("/") &&
+            !cloud.host.contains(":") && !cloud.host.any { it.isWhitespace() })) {
             "Enter only the server hostname or IP address, without a scheme or path."
         }
         if (cloudEnabled || localEnabled) require(cloud.ownerKey.isNotBlank() && cloud.wifiSsid.isNotBlank()) {
