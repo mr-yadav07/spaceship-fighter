@@ -1,31 +1,40 @@
 # iot_controller
 
-Native Android app for discovering and controlling ESP32 devices over Bluetooth Low Energy (BLE).
+Native Android app for ESP32 control with two separate experiences:
+
+- **RGB / Switch Controller** — BLE and MQTT device discovery, RGB, switches, effects, brightness and synchronized controls.
+- **Aqua Control** — a separate MQTT-only water-level controller UI. It displays ESP32-reported telemetry and sends manual motor requests only after valid water-level telemetry has been received.
 
 ## Build Android APK
-Every push to `main` starts the **Android APK** GitHub Actions workflow.
+
+Every push to `main` runs protocol regression tests and builds the debug APK.
 
 1. Open the repository's **Actions** tab.
 2. Open the latest successful **Android APK** run.
 3. Download the `iot_controller-debug-apk` artifact.
 
-## BLE configuration
-Open **Settings → Connection config**. The active settings are:
-- GATT service UUID
-- Command characteristic UUID
-- Events characteristic UUID
-- Advertised device-name prefix (default `ESPC-`)
+## Connection settings
 
-These settings are stored locally and can be changed without rebuilding the APK.
+- **Hotspot connection:** start or stop the phone's local MQTT broker on port 1883. ESP32 devices must be connected to the phone hotspot.
+- **Internet connection:** configure the broker server address, TLS port (default 8883), and Owner key.
+- **BLE:** configure the GATT service UUID, command characteristic UUID, events characteristic UUID, and advertised device-name prefix.
+- App connection settings are stored locally and can be changed without rebuilding the APK.
+
+## UI and firmware configuration
+
+- **UI Settings:** revolver UI options and Light/Dark theme.
+- **Firmware configuration:** generates RGB/Switch ESP32 firmware candidates and network settings. The generator validates supported ESP32 output GPIOs.
+- Generated RGB/Switch firmware does **not** implement the water-level MOTOR_SET/WATER_LEVEL extension. Aqua Control requires separately maintained water-level firmware implementing [the water-level contract](docs/WATER-LEVEL-CONTROLLER.md).
 
 ## Protocol and firmware
+
 - Android/firmware contract: [docs/ESPControl-BLE-Protocol-v2.md](docs/ESPControl-BLE-Protocol-v2.md)
-- Universal ESP32 firmware: [firmware/esp32-universal-ble](firmware/esp32-universal-ble)
-- Firmware build: PlatformIO; GitHub Actions runs the ESP32 Firmware workflow.
-- Firmware platform: pioarduino platform 55.03.35 with Arduino-ESP32 Core 3.3.5.
-- BLE: ESP32 Core's built-in BLE API (`BLEDevice.h`, `BLEServer.h`, `BLEUtils.h`, `BLE2902.h`); no external NimBLE-Arduino or ArduinoBLE library is installed or required.
-- Additional firmware libraries: Adafruit NeoPixel and PubSubClient.
+- MQTT contract: [docs/MQTT-CLOUD-CONTRACT.md](docs/MQTT-CLOUD-CONTRACT.md)
+- Water-level integration contract: [docs/WATER-LEVEL-CONTROLLER.md](docs/WATER-LEVEL-CONTROLLER.md)
+- Universal ESP32 RGB/Switch firmware: [firmware/esp32-universal-ble](firmware/esp32-universal-ble)
+- Android CI runs protocol unit tests before building the APK.
+- Firmware CI compiles the PlatformIO ESP32 project. Its hardware hooks are board-specific and must be implemented before flashing a physical controller.
 
-The app discovers each device's switch/RGB candidates and effect catalogue from CAPS. Candidate IDs are local to each connected ESP32. GPIO mapping, LED layout and hardware callbacks belong to the firmware.
+The app discovers RGB/Switch candidates and effect catalogues from device CAPS. Candidate IDs are local to each ESP32. GPIO mapping, LED layout and hardware callbacks belong to the firmware.
 
-Protocol v2 is BLE-only. The old ESPCTL handshake, application-layer encryption, UDP discovery and relay routing have been removed. BLE link security is separate and is not enabled by this protocol implementation.
+Protocol v2 uses the six-byte binary frame envelope. BLE link security is separate and is not enabled by this protocol implementation.
