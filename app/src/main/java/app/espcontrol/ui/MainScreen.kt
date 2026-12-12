@@ -452,7 +452,7 @@ private fun WaterDashboard(
                     Modifier.fillMaxWidth().fillMaxHeight((animatedLevel / 100f).coerceIn(0f, 1f))
                         .background(Brush.verticalGradient(listOf(C.WaterTop, C.WaterBottom))),
                 )
-                AquaText("$level%", 23f, C.AquaText, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+                AquaText(if (water == null) "—" else "$level%", 23f, C.AquaText, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 AquaText("TANK LEVEL", 10f, C.AquaMuted, FontWeight.Bold)
