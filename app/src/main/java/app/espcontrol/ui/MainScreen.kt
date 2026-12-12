@@ -609,7 +609,7 @@ private fun WaterSettingsPage(
             AquaText("Set the internet server address used by the water controller. Use the same Owner Key configured for your ESP32.", 10f, Color(0xFF91ADBA), maxLines = 4)
             ConfigInput("Server address", cloudHost, onHost)
             ConfigInput("TLS port", cloudPort, onPort)
-            ConfigInput("Owner key", ownerKey, onOwnerKey, password = true)
+            ConfigInput("Owner key", ownerKey, password = true, onChange = onOwnerKey)
             PillButton("SAVE SERVER SETTINGS", 180.dp, onSave, primary = true)
             if (message.isNotBlank()) AquaText(message, 10f, Color(0xFF70DDBB))
         }
@@ -1015,7 +1015,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             T("The app uses these settings for its internet connection. Enter the same Owner key in the ESP32 firmware configuration. Hotspot connection also uses this key to authenticate ESP32 devices.", 11.5f, C.Muted)
             ConfigInput("Server address", cloudHost) { cloudHost = it }
             ConfigInput("TLS port", cloudPort) { cloudPort = it }
-            ConfigInput("Owner key", cloudOwnerKey, { cloudOwnerKey = it }, password = true)
+            ConfigInput("Owner key", cloudOwnerKey, password = true) { cloudOwnerKey = it }
             T("The app verifies the VPS TLS certificate using Android's trusted certificate store.", 10.5f, C.Muted)
             if (error.isNotBlank()) T(error, 11f, C.Danger)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1039,7 +1039,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ConfigInput(label: String, value: String, onChange: (String) -> Unit, password: Boolean = false) {
+private fun ConfigInput(label: String, value: String, password: Boolean = false, onChange: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         T(label, 10.5f, C.Muted)
         androidx.compose.foundation.text.BasicTextField(
@@ -1158,7 +1158,7 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
             ConfigInput("Server address", cloudHost) { cloudHost = it; generated = "" }
             ConfigInput("TLS port", cloudPort) { cloudPort = it; generated = "" }
             ConfigInput("ESP32 Wi-Fi SSID", wifiSsid) { wifiSsid = it; generated = "" }
-            ConfigInput("ESP32 Wi-Fi password", wifiPassword, { wifiPassword = it; generated = "" }, password = true)
+            ConfigInput("ESP32 Wi-Fi password", wifiPassword, password = true) { wifiPassword = it; generated = "" }
             ConfigInput("Owner key", cloudOwnerKey, { cloudOwnerKey = it; generated = "" }, password = true)
             T("Device ID is generated automatically from the ESP32 hardware MAC. TLS Root CA is embedded in the generated firmware.",10.5f,C.Muted)
             T("Enable the phone hotspot and use its SSID/password here. ESP32 connects to the phone gateway at port 1883; if local MQTT is unavailable for 6 seconds it switches to VPS TLS when configured. Without Wi-Fi credentials it uses BLE. Use the ESP32 Arduino Core built-in BLE API (BLE.h); no separate BLE library is required. Install PubSubClient and Adafruit NeoPixel.",10.5f,C.Warn)
