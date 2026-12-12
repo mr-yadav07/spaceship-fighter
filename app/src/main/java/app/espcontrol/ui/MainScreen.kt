@@ -1003,18 +1003,15 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             if (error.isNotBlank()) T(error, 11f, C.Danger)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 PillButton("Save", 90.dp, {
-                    val bleOk = vm.saveTransportConfig(mapOf(
+                    val transport = mapOf(
                         "ble_service" to service, "ble_command" to command, "ble_events" to events,
                         "ble_prefix" to prefix,
-                    ))
-                    val cloudOk = vm.saveCloudConfig(ControlViewModel.CloudConfig(
-                        cloudHost, cloudPort, cloudOwnerKey
-                    ))
-                    error = when {
-                        !bleOk -> "Check BLE UUIDs: service, command and events must be valid and different."
-                        !cloudOk -> "Check server address, TLS port (1–65535) and Owner key. Clear both server address and Owner key to disable internet connection."
-                        else -> ""
-                    }
+                    )
+                    val ok = vm.saveConnectionSettings(
+                        transport, ControlViewModel.CloudConfig(cloudHost, cloudPort, cloudOwnerKey)
+                    )
+                    error = if (ok) "" else
+                        "Check BLE UUIDs (all different), server address, TLS port (1–65535) and Owner key."
                 }, primary = true)
             }
         }
