@@ -61,7 +61,10 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     fun stopLocalBroker() = hub.stopLocalBroker()
     private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
     private val cloudPrefs = app.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
-    val lightTheme = MutableStateFlow(prefs.getBoolean("light_theme", false))
+    val themeId = MutableStateFlow(
+        prefs.getInt("theme_id", if (prefs.getBoolean("light_theme", false)) AppTheme.LIGHT.id else AppTheme.MIDNIGHT.id)
+            .coerceIn(AppTheme.MIDNIGHT.id, AppTheme.OCEAN.id)
+    )
     val revolverUi = MutableStateFlow(prefs.getInt("revolver_ui", 1).coerceIn(1, 2))
     fun setRevolverUi(value: Int) {
         val safe = value.coerceIn(1, 2)
@@ -73,9 +76,11 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean("water_demo", enabled).apply()
         waterDemo.value = enabled
     }
-    fun setLightTheme(enabled: Boolean) {
-        prefs.edit().putBoolean("light_theme", enabled).apply()
-        lightTheme.value = enabled
+    fun setTheme(theme: AppTheme) {
+        prefs.edit().putInt("theme_id", theme.id)
+            .putBoolean("light_theme", theme == AppTheme.LIGHT)
+            .apply()
+        themeId.value = theme.id
     }
 
     private data class Local(
