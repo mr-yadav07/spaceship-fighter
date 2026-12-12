@@ -57,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.espcontrol.BuildConfig
 import app.espcontrol.core.DeviceInfo
 import app.espcontrol.core.LinkState
 import app.espcontrol.core.RouteKind
@@ -216,16 +215,16 @@ fun MainScreen(vm: ControlViewModel) {
 
         AnimatedVisibility(panel != Panel.NONE, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
             when (panel) {
-                Panel.SETTINGS -> SettingsRevolver(vm, s, revolverUi, revolverController, revolverScope) { open -> settingsSheet = open; sheetOrigin = Panel.SETTINGS; sheet = open; if (open != Sheet.NONE) panel = Panel.NONE }
+                Panel.SETTINGS -> SettingsRevolver(vm, s, revolverUi, revolverController, revolverScope) { open -> settingsSheet = open; parentSheet = Sheet.NONE; sheetOrigin = Panel.SETTINGS; sheet = open; if (open != Sheet.NONE) panel = Panel.NONE }
                 Panel.SCAN -> ScanPanel(s, vm) { panel = Panel.NONE }
                 Panel.RGB -> ListRevolver(s.rgbItems, s.selRgb, s.mode, s.sens[s.mode] ?: 0, revolverUi, revolverController, revolverScope, vm::toggleSelect, vm::toggleItemOn)
                 Panel.SWITCH -> ListRevolver(s.swItems, s.selSw, s.mode, s.sens[s.mode] ?: 0, revolverUi, revolverController, revolverScope, vm::toggleSelect, vm::toggleItemOn)
-                Panel.MENU -> MenuPanel(onClose = { panel = Panel.NONE }, onOpen = { target -> menuSheet = target; sheetOrigin = Panel.MENU; panel = Panel.NONE; sheet = target })
+                Panel.MENU -> MenuPanel(onClose = { panel = Panel.NONE }, onOpen = { target -> menuSheet = target; parentSheet = Sheet.NONE; sheetOrigin = Panel.MENU; panel = Panel.NONE; sheet = target })
                 else -> {}
             }
         }
         AnimatedVisibility(infoOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-            InfoDetailPanel(topic = infoTopic, state = s, connected = connected, onBack = { if (infoTopic.isNotEmpty()) infoTopic = "" else infoOpen = false }, onTopic = { infoTopic = it }, onOpenSheet = { sheetOrigin = Panel.NONE; sheet = it }, onOpenPanel = { panelOriginInfo = true; infoOpen = false; panel = it })
+            InfoDetailPanel(topic = infoTopic, state = s, connected = connected, onBack = { if (infoTopic.isNotEmpty()) infoTopic = "" else infoOpen = false }, onTopic = { infoTopic = it }, onOpenSheet = { parentSheet = Sheet.NONE; sheetOrigin = Panel.NONE; sheet = it }, onOpenPanel = { panelOriginInfo = true; infoOpen = false; panel = it })
         }
         AnimatedVisibility(sheet != Sheet.NONE, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             when (sheet) {
@@ -250,16 +249,16 @@ fun MainScreen(vm: ControlViewModel) {
             panel, showScan = true,
             onSettings = {
                 if (panel == Panel.SETTINGS) panel = Panel.NONE
-                else if (settingsSheet != Sheet.NONE) { panel = Panel.NONE; sheetOrigin = Panel.SETTINGS; sheet = if (sheet == settingsSheet) Sheet.NONE else settingsSheet }
-                else { sheet = Sheet.NONE; panel = Panel.SETTINGS }
+                else if (settingsSheet != Sheet.NONE) { parentSheet = Sheet.NONE; panel = Panel.NONE; sheetOrigin = Panel.SETTINGS; sheet = if (sheet == settingsSheet) Sheet.NONE else settingsSheet }
+                else { parentSheet = Sheet.NONE; sheet = Sheet.NONE; panel = Panel.SETTINGS }
             },
             onScan = { sheet = Sheet.NONE; panel = if (panel == Panel.SCAN) Panel.NONE else Panel.SCAN },
             onRgb = { sheet = Sheet.NONE; panel = if (panel == Panel.RGB) Panel.NONE else Panel.RGB },
             onSwitch = { sheet = Sheet.NONE; panel = if (panel == Panel.SWITCH) Panel.NONE else Panel.SWITCH },
             onMenu = {
                 if (panel == Panel.MENU) panel = Panel.NONE
-                else if (menuSheet != Sheet.NONE) { panel = Panel.NONE; sheetOrigin = Panel.MENU; sheet = if (sheet == menuSheet) Sheet.NONE else menuSheet }
-                else { sheet = Sheet.NONE; panel = Panel.MENU }
+                else if (menuSheet != Sheet.NONE) { parentSheet = Sheet.NONE; panel = Panel.NONE; sheetOrigin = Panel.MENU; sheet = if (sheet == menuSheet) Sheet.NONE else menuSheet }
+                else { parentSheet = Sheet.NONE; sheet = Sheet.NONE; panel = Panel.MENU }
             },
         )
         }
@@ -297,8 +296,9 @@ private fun AquaText(
 }
 
 @Composable
-private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) {
-    var page by remember { mutableStateOf(0) }
+private fun WaterLevelApp(
+    s: UiState, vm: ControlViewModel, page: Int, onPageChange: (Int) -> Unit, onExit: () -> Unit,
+) {
     val demo by vm.waterDemo.collectAsState()
     var cloudHost by remember { mutableStateOf(vm.cloudConfig().host) }
     var cloudPort by remember { mutableStateOf(vm.cloudConfig().port) }
@@ -347,7 +347,7 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
                     onStop = { if (!demo) vm.setMotor(false) },
                     onRefresh = { if (!demo) vm.refreshWaterLevel() },
                     selectedName = selected?.name,
-                    onOpenDevices = { page = 1 },
+                    onOpenDevices = { onPageChange(1) },
                 )
                 1 -> WaterDevicesPage(mqttDevices, s.waterLevelDeviceId, vm)
                 2 -> WaterSettingsPage(
@@ -386,8 +386,8 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { _, amount -> drag += amount },
                         onDragEnd = {
-                            if (drag < -28f) page = (page + 1) % 3
-                            else if (drag > 28f) page = (page + 2) % 3
+                            if (drag < -28f) onPageChange((page + 1) % 3)
+                            else if (drag > 28f) onPageChange((page + 2) % 3)
                             drag = 0f
                         },
                         onDragCancel = { drag = 0f },
@@ -401,7 +401,7 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp))
                         .background(if (page == index) Color(0xFF16445A) else Color.Transparent)
-                        .clickable { page = index }.padding(vertical = 8.dp),
+                        .clickable { onPageChange(index) }.padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -812,7 +812,11 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
 }
 
 @Composable
-private fun UiSettingsSheet(lightTheme: Boolean, onUiStyle: () -> Unit, onTheme: () -> Unit) {
+private fun UiSettingsSheet(
+    onFirmware: () -> Unit,
+    onUiStyle: () -> Unit,
+    onTheme: () -> Unit,
+) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
@@ -821,50 +825,64 @@ private fun UiSettingsSheet(lightTheme: Boolean, onUiStyle: () -> Unit, onTheme:
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             T("UI Settings", 17f, weight = FontWeight.SemiBold)
-            T("Customize the app appearance and controls.", 11.5f, C.Muted)
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x12FFFFFF))
-                .clickable(onClick = onUiStyle).padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    T("UI options", 13f, weight = FontWeight.Medium)
-                    T("Choose the revolver layout.", 10.5f, C.Muted)
-                }
-                T("›", 18f, C.Muted)
-            }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x12FFFFFF))
-                .clickable(onClick = onTheme).padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    T("Theme", 13f, weight = FontWeight.Medium)
-                    T("Choose the app colour theme.", 10.5f, C.Muted)
-                }
-                T(if (lightTheme) "LIGHT" else "DARK", 10f, C.Orange, FontWeight.Bold)
-            }
+            T("Firmware setup and app appearance.", 11.5f, C.Muted)
+            UiSettingsRow("Firmware configuration", "Configure ESP32 outputs and generate firmware.", onFirmware)
+            UiSettingsRow("UI style", "Choose the revolver layout.", onUiStyle)
+            UiSettingsRow("Theme", "Midnight, AMOLED, Light or Ocean.", onTheme)
         }
     }
 }
 
+@Composable
+private fun UiSettingsRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.CardAlt)
+            .clickable(onClick = onClick).padding(14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            T(title, 13f, weight = FontWeight.Medium)
+            T(subtitle, 10.5f, C.Muted)
+        }
+        T("›", 18f, C.Muted)
+    }
+}
 
 @Composable
-private fun ThemeSheet(lightTheme: Boolean, onSelect: (Boolean) -> Unit) {
+private fun ThemeSheet(selectedTheme: Int, onSelect: (AppTheme) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(22.dp))
-                .padding(14.dp),
+                .heightIn(max = 620.dp).clip(RoundedCornerShape(22.dp)).background(C.Card)
+                .border(1.dp, C.Line, RoundedCornerShape(22.dp)).padding(14.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            T("Choose theme", 17f, weight = FontWeight.SemiBold)
-            listOf(false to "Dark", true to "Light").forEach { (light, label) ->
+            T("Choose app theme", 17f, weight = FontWeight.SemiBold)
+            T("Each theme has its own background, surfaces, contrast and accent palette.", 11f, C.Muted)
+            AppTheme.entries.forEach { option ->
+                val selected = selectedTheme == option.id
+                val swatch = when (option) {
+                    AppTheme.MIDNIGHT -> Color(0xFF7AA2FF)
+                    AppTheme.AMOLED -> Color(0xFF00DCC2)
+                    AppTheme.LIGHT -> Color(0xFF315FCB)
+                    AppTheme.OCEAN -> Color(0xFF39D9C8)
+                }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .background(if (lightTheme == light) C.Accent.copy(alpha = 0.16f) else C.Track)
-                        .border(1.dp, if (lightTheme == light) C.Accent else C.Line, RoundedCornerShape(12.dp))
-                        .clickable { onSelect(light) }.padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) C.AccentSoft else C.CardAlt)
+                        .border(1.dp, if (selected) C.Accent else C.Line, RoundedCornerShape(14.dp))
+                        .clickable { onSelect(option) }.padding(13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    T(label, 13f, weight = FontWeight.Medium)
-                    T(if (lightTheme == light) "SELECTED" else "SELECT", 10f, C.Accent, FontWeight.Bold)
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(swatch))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        T(option.title, 13f, weight = FontWeight.SemiBold)
+                        T(option.description, 10.5f, C.Muted, maxLines = 3)
+                    }
+                    if (selected) T("SELECTED", 9f, C.Accent, FontWeight.Bold)
                 }
             }
         }
