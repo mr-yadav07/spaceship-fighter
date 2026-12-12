@@ -607,8 +607,8 @@ private fun WaterSettingsPage(
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AquaText("Internet connection", 11f, Color(0xFF62D6F0), FontWeight.Bold)
             AquaText("Set the internet server address used by the water controller. Use the same Owner Key configured for your ESP32.", 10f, Color(0xFF91ADBA), maxLines = 4)
-            ConfigInput("Server address", cloudHost, onHost)
-            ConfigInput("TLS port", cloudPort, onPort)
+            ConfigInput("Server address", cloudHost, onChange = onHost)
+            ConfigInput("TLS port", cloudPort, onChange = onPort)
             ConfigInput("Owner key", ownerKey, password = true, onChange = onOwnerKey)
             PillButton("SAVE SERVER SETTINGS", 180.dp, onSave, primary = true)
             if (message.isNotBlank()) AquaText(message, 10f, Color(0xFF70DDBB))
