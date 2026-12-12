@@ -159,7 +159,7 @@ fun MainScreen(vm: ControlViewModel) {
         ) { r, g, b -> vm.setColor(r, g, b) }
         Box(Modifier.offset(102.dp, 312.dp).size(184.dp), contentAlignment = Alignment.Center) {
             Box(
-                Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF0E0F14))
+                Modifier.size(54.dp).clip(CircleShape).background(C.Bg2)
                     .border(3.dp, if (anySelOn) C.Green else C.Text, CircleShape)
                     .clickable { vm.togglePower() },
                 contentAlignment = Alignment.Center,
@@ -208,7 +208,7 @@ fun MainScreen(vm: ControlViewModel) {
 
         if (panel != Panel.NONE || sheet != Sheet.NONE || infoOpen) {
             Box(
-                Modifier.fillMaxSize().background(Color(0x50101420))
+                Modifier.fillMaxSize().background(C.Overlay)
                     .clickable { panel = Panel.NONE; sheet = Sheet.NONE; parentSheet = Sheet.NONE; infoOpen = false; infoTopic = ""; panelOriginInfo = false },
             )
         }
@@ -267,7 +267,7 @@ fun MainScreen(vm: ControlViewModel) {
 
 @Composable
 private fun AquaText(
-    text: String, size: Float = 13f, color: Color = Color(0xFFE4F8FF),
+    text: String, size: Float = 13f, color: Color = C.AquaText,
     weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, maxLines: Int = 2,
 ) {
     var showFullText by remember(text) { mutableStateOf(false) }
@@ -276,14 +276,14 @@ private fun AquaText(
         androidx.compose.ui.window.Dialog(onDismissRequest = { showFullText = false }) {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFF102936)).border(1.dp, Color(0xFF24546A), RoundedCornerShape(20.dp))
+                    .background(C.AquaSurface).border(1.dp, C.AquaBorder, RoundedCornerShape(20.dp))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 androidx.compose.foundation.text.selection.SelectionContainer {
                     androidx.compose.material3.Text(
                         text = text,
-                        color = Color(0xFFE4F8FF),
+                        color = C.AquaText,
                         style = androidx.compose.ui.text.TextStyle(
                             fontSize = size.sp, fontWeight = weight,
                         ),
@@ -313,20 +313,20 @@ private fun WaterLevelApp(
     ) else liveWater
     val connected = selected?.state == LinkState.ONLINE
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF07131D)).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(C.AquaBg).statusBarsPadding().navigationBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 18.dp, top = 20.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF153746))
+                Box(Modifier.size(36.dp).clip(CircleShape).background(C.AquaSurfaceAlt)
                     .clickable(onClick = onExit), contentAlignment = Alignment.Center) {
-                    AquaText("‹", 25f, Color(0xFFBDEEFF), FontWeight.Bold)
+                    AquaText("‹", 25f, C.AquaText, FontWeight.Bold)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    AquaText("AQUA CONTROL", 18f, Color(0xFFE8F8FF), FontWeight.Bold)
-                    AquaText("WATER MANAGEMENT SYSTEM", 9f, Color(0xFF75A6B9), FontWeight.SemiBold)
+                    AquaText("AQUA CONTROL", 18f, C.AquaText, FontWeight.Bold)
+                    AquaText("WATER MANAGEMENT SYSTEM", 9f, C.AquaMuted, FontWeight.SemiBold)
                 }
             }
             Row(
@@ -335,8 +335,8 @@ private fun WaterLevelApp(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(if (connected || demo) Color(0xFF4BE0B2) else Color(0xFFFFC36B)))
-                AquaText(if (demo) "DEMO" else if (connected) "ONLINE" else "OFFLINE", 9f, if (connected || demo) Color(0xFF4BE0B2) else Color(0xFFFFC36B), FontWeight.Bold)
+                Box(Modifier.size(7.dp).clip(CircleShape).background(if (connected || demo) C.AquaGood else C.AquaWarn))
+                AquaText(if (demo) "DEMO" else if (connected) "ONLINE" else "OFFLINE", 9f, if (connected || demo) C.AquaGood else C.AquaWarn, FontWeight.Bold)
             }
         }
         Crossfade(targetState = page, animationSpec = tween(240), label = "water-app-pages", modifier = Modifier.weight(1f)) { active ->
@@ -380,7 +380,7 @@ private fun WaterLevelApp(
         }
         Row(
             Modifier.fillMaxWidth().height(70.dp)
-                .background(Color(0xFF0B1D29))
+                .background(C.AquaNav)
                 .pointerInput(page) {
                     var drag = 0f
                     detectHorizontalDragGestures(
@@ -400,13 +400,13 @@ private fun WaterLevelApp(
             listOf("OVERVIEW", "DEVICES", "SETTINGS").forEachIndexed { index, label ->
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp))
-                        .background(if (page == index) Color(0xFF16445A) else Color.Transparent)
+                        .background(if (page == index) C.AquaSelected else Color.Transparent)
                         .clickable { onPageChange(index) }.padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    AquaText(when (index) { 0 -> "◉"; 1 -> "⌁"; else -> "⚙" }, 16f, if (page == index) Color(0xFF63D8F5) else Color(0xFF7795A5), FontWeight.Bold)
-                    AquaText(label, 8f, if (page == index) Color(0xFFBDEEFF) else Color(0xFF7795A5), FontWeight.Bold)
+                    AquaText(when (index) { 0 -> "◉"; 1 -> "⌁"; else -> "⚙" }, 16f, if (page == index) C.AquaAccent else C.AquaMuted, FontWeight.Bold)
+                    AquaText(label, 8f, if (page == index) C.AquaText else C.AquaMuted, FontWeight.Bold)
                 }
             }
         }
@@ -430,36 +430,36 @@ private fun WaterDashboard(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                AquaText("WATER OVERVIEW", 17f, Color(0xFFE4F8FF), FontWeight.Bold)
-                AquaText("Live tank and motor telemetry", 10f, Color(0xFF7899A9))
+                AquaText("WATER OVERVIEW", 17f, C.AquaText, FontWeight.Bold)
+                AquaText("Live tank and motor telemetry", 10f, C.AquaMuted)
             }
             AquaText(if (demo) "DEMO MODE" else if (connected) "LIVE" else "OFFLINE", 9f,
-                if (connected) Color(0xFF4BE0B2) else Color(0xFFFFC36B), FontWeight.Bold)
+                if (connected) C.AquaGood else C.AquaWarn, FontWeight.Bold)
         }
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF123E55), Color(0xFF0B2637), Color(0xFF102C3A))))
-                .border(1.dp, Color(0xFF24546A), RoundedCornerShape(24.dp)).padding(18.dp),
+                .background(Brush.linearGradient(listOf(C.AquaSurfaceAlt, C.AquaBg, C.AquaSurface)))
+                .border(1.dp, C.AquaBorder, RoundedCornerShape(24.dp)).padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Box(
                 Modifier.width(106.dp).height(174.dp).clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF06131D)).border(2.dp, Color(0xFF4D9BB8), RoundedCornerShape(22.dp)),
+                    .background(C.AquaBg).border(2.dp, C.AquaBorder, RoundedCornerShape(22.dp)),
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 if (water != null) Box(
                     Modifier.fillMaxWidth().fillMaxHeight((animatedLevel / 100f).coerceIn(0f, 1f))
-                        .background(Brush.verticalGradient(listOf(Color(0xFF9AF3FF), Color(0xFF0879B9)))),
+                        .background(Brush.verticalGradient(listOf(C.WaterTop, C.WaterBottom))),
                 )
                 AquaText("$level%", 23f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                AquaText("TANK LEVEL", 10f, Color(0xFF91B8C9), FontWeight.Bold)
+                AquaText("TANK LEVEL", 10f, C.AquaMuted, FontWeight.Bold)
                 AquaText(if (water == null) "—" else "$level%", 38f, Color.White, FontWeight.Bold)
-                AquaText(when { water == null -> "Awaiting telemetry"; level >= 95 -> "Tank nearly full"; level <= 10 -> "Water critically low"; else -> "Water level stable" }, 11f, Color(0xFFB9D9E9))
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF29495A))) {
-                    Box(Modifier.fillMaxWidth(level / 100f).fillMaxHeight().clip(CircleShape).background(Color(0xFF58D8F5)))
+                AquaText(when { water == null -> "Awaiting telemetry"; level >= 95 -> "Tank nearly full"; level <= 10 -> "Water critically low"; else -> "Water level stable" }, 11f, C.AquaText)
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(C.AquaTrack)) {
+                    Box(Modifier.fillMaxWidth(level / 100f).fillMaxHeight().clip(CircleShape).background(C.AquaAccent))
                 }
             }
         }
@@ -478,27 +478,27 @@ private fun WaterDashboard(
         WaterActionButton("REFRESH TELEMETRY", connected && !demo, onRefresh, modifier = Modifier.fillMaxWidth())
         if (!connected && !demo) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF102936)).border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp))
+                .background(C.AquaSurface).border(1.dp, C.AquaBorder, RoundedCornerShape(18.dp))
                 .clickable(onClick = onOpenDevices).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AquaText("NO CONTROLLER CONNECTED", 11f, Color(0xFFFFC36B), FontWeight.Bold)
-                AquaText("Select and connect an MQTT controller to receive live water data.", 11f, Color(0xFF91ADBA))
-                AquaText("OPEN DEVICES  ›", 10f, Color(0xFF63D8F5), FontWeight.Bold)
+                AquaText("NO CONTROLLER CONNECTED", 11f, C.AquaWarn, FontWeight.Bold)
+                AquaText("Select and connect an MQTT controller to receive live water data.", 11f, C.AquaMuted)
+                AquaText("OPEN DEVICES  ›", 10f, C.AquaAccent, FontWeight.Bold)
             }
         } else if (selectedName != null && !demo) {
-            AquaText("CONTROLLER  ·  " + selectedName, 10f, Color(0xFF7899A9), FontWeight.SemiBold)
+            AquaText("CONTROLLER  ·  " + selectedName, 10f, C.AquaMuted, FontWeight.SemiBold)
         }
-        AquaText(if (demo) "Demo telemetry is simulated locally; no motor command is sent." else "Live readings and motor commands use the selected MQTT controller.", 10f, Color(0xFF7899A9))
+        AquaText(if (demo) "Demo telemetry is simulated locally; no motor command is sent." else "Live readings and motor commands use the selected MQTT controller.", 10f, C.AquaMuted)
     }
 }
 
 @Composable
 private fun WaterMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
-        .border(1.dp, Color(0xFF1F4353), RoundedCornerShape(18.dp)).padding(14.dp),
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(C.AquaSurface)
+        .border(1.dp, C.AquaBorder, RoundedCornerShape(18.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        AquaText(label, 9f, Color(0xFF7FA5B5), FontWeight.Bold)
-        AquaText(value, 15f, Color(0xFFE4F8FF), FontWeight.Bold)
+        AquaText(label, 9f, C.AquaMuted, FontWeight.Bold)
+        AquaText(value, 15f, C.AquaText, FontWeight.Bold)
     }
 }
 
@@ -506,29 +506,29 @@ private fun WaterMetric(label: String, value: String, modifier: Modifier = Modif
 private fun WaterDevicesPage(devices: List<DeviceInfo>, selectedId: String?, vm: ControlViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AquaText("CONTROLLERS", 18f, Color(0xFFE4F8FF), FontWeight.Bold)
-        AquaText("Only MQTT-capable water controllers are listed here.", 11f, Color(0xFF7899A9))
+        AquaText("CONTROLLERS", 18f, C.AquaText, FontWeight.Bold)
+        AquaText("Only MQTT-capable water controllers are listed here.", 11f, C.AquaMuted)
         if (devices.isEmpty()) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF102936)).padding(18.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.AquaSurface).padding(18.dp)) {
                 AquaText("No MQTT controller found", 14f, Color.White, FontWeight.SemiBold)
-                AquaText("Start the local broker or configure cloud MQTT, then connect your ESP32.", 11f, Color(0xFF91ADBA))
+                AquaText("Start the local broker or configure cloud MQTT, then connect your ESP32.", 11f, C.AquaMuted)
             }
         }
         devices.forEach { device ->
             val chosen = device.id == selectedId
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(if (chosen) Color(0xFF123B4D) else Color(0xFF10232E))
-                .border(1.dp, if (chosen) Color(0xFF50CFF0) else Color(0xFF23404E), RoundedCornerShape(18.dp))
+                .background(if (chosen) C.AquaSelected else C.AquaSurface)
+                .border(1.dp, if (chosen) C.AquaAccent else C.AquaBorder, RoundedCornerShape(18.dp))
                 .clickable { vm.selectWaterDevice(device.id) }.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     AquaText(device.name, 13f, Color.White, FontWeight.SemiBold)
-                    AquaText(device.state.name, 9f, if (device.state == LinkState.ONLINE) Color(0xFF4BE0B2) else Color(0xFFFFC36B), FontWeight.Bold)
+                    AquaText(device.state.name, 9f, if (device.state == LinkState.ONLINE) C.AquaGood else C.AquaWarn, FontWeight.Bold)
                 }
-                AquaText(if (chosen) "SELECTED CONTROLLER" else "TAP TO SELECT", 9f, Color(0xFF80B1C4), FontWeight.Bold)
+                AquaText(if (chosen) "SELECTED CONTROLLER" else "TAP TO SELECT", 9f, C.AquaMuted, FontWeight.Bold)
                 AquaText(
                     if (device.waterLevel != null) "WATER-LEVEL TELEMETRY RECEIVED" else "WATER-LEVEL SUPPORT NOT CONFIRMED",
-                    8.5f, if (device.waterLevel != null) Color(0xFF4BE0B2) else Color(0xFFFFC36B), FontWeight.SemiBold,
+                    8.5f, if (device.waterLevel != null) C.AquaGood else C.AquaWarn, FontWeight.SemiBold,
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WaterActionButton(if (device.state == LinkState.ONLINE) "DISCONNECT" else "CONNECT",
@@ -552,35 +552,35 @@ private fun WaterSettingsPage(
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AquaText("SETTINGS", 18f, Color(0xFFE4F8FF), FontWeight.Bold)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
-            .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
+        AquaText("SETTINGS", 18f, C.AquaText, FontWeight.Bold)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.AquaSurface)
+            .border(1.dp, C.AquaBorder, RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AquaText("Demo data", 11f, Color(0xFF62D6F0), FontWeight.Bold)
-            AquaText("Show sample tank and motor readings without connecting hardware.", 10f, Color(0xFF91ADBA), maxLines = 3)
+            AquaText("Demo data", 11f, C.AquaAccent, FontWeight.Bold)
+            AquaText("Show sample tank and motor readings without connecting hardware.", 10f, C.AquaMuted, maxLines = 3)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 AquaText(if (demo) "Sample readings are being shown" else "Using real device readings", 12f, Color.White, FontWeight.SemiBold)
                 PillButton(if (demo) "DISABLE" else "ENABLE", 94.dp, { onDemo(!demo) }, primary = !demo)
             }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
-            .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.AquaSurface)
+            .border(1.dp, C.AquaBorder, RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AquaText("Hotspot connection", 11f, Color(0xFF62D6F0), FontWeight.Bold)
-            AquaText(if (brokerRunning) "Phone hotspot connection is running · port 1883" else "Phone hotspot connection is stopped", 11f, Color(0xFF91ADBA), maxLines = 2)
+            AquaText("Hotspot connection", 11f, C.AquaAccent, FontWeight.Bold)
+            AquaText(if (brokerRunning) "Phone hotspot connection is running · port 1883" else "Phone hotspot connection is stopped", 11f, C.AquaMuted, maxLines = 2)
             PillButton(if (brokerRunning) "STOP BROKER" else "START BROKER", 138.dp,
                 { if (brokerRunning) onBrokerStop() else onBrokerStart() }, primary = !brokerRunning)
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF102936))
-            .border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp)).padding(15.dp),
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.AquaSurface)
+            .border(1.dp, C.AquaBorder, RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AquaText("Internet connection", 11f, Color(0xFF62D6F0), FontWeight.Bold)
-            AquaText("Set the internet server address used by the water controller. Use the same Owner Key configured for your ESP32.", 10f, Color(0xFF91ADBA), maxLines = 4)
+            AquaText("Internet connection", 11f, C.AquaAccent, FontWeight.Bold)
+            AquaText("Set the internet server address used by the water controller. Use the same Owner Key configured for your ESP32.", 10f, C.AquaMuted, maxLines = 4)
             ConfigInput("Server address", cloudHost, onChange = onHost)
             ConfigInput("TLS port", cloudPort, onChange = onPort)
             ConfigInput("Owner key", ownerKey, password = true, onChange = onOwnerKey)
             PillButton("SAVE SERVER SETTINGS", 180.dp, onSave, primary = true)
-            if (message.isNotBlank()) AquaText(message, 10f, Color(0xFF70DDBB))
+            if (message.isNotBlank()) AquaText(message, 10f, C.AquaGood)
         }
     }
 }
@@ -659,7 +659,7 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
             if (topic.isEmpty()) {
                 T("Select a section to learn what it does and open its controls directly.", 12.5f, C.Muted)
                 listOf("Connected", "RGB", "Switches", "Colour", "Brightness", "Effect").forEach { key ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x142A2D3A)).clickable { onTopic(key) }.padding(12.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.CardAlt).clickable { onTopic(key) }.padding(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { T(key, 14f, weight = FontWeight.SemiBold); T("›", 19f, C.Muted) }
                         T(descriptions[key] ?: "", 11f, C.Muted, modifier = Modifier.padding(top = 3.dp), maxLines = 8)
                     }
@@ -703,7 +703,7 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
 @Composable
 private fun ChannelSlider(x: androidx.compose.ui.unit.Dp, y: androidx.compose.ui.unit.Dp, letter: String, value: Int, on: Boolean, color: Color, onChange: (Int) -> Unit, onToggle: () -> Unit) {
     HSlider(value, 255, if (on) color else C.Off, onChange, Modifier.offset(x, y).width(212.dp))
-    ChannelButton(letter, on, color, if (letter == "B") Color.White else Color(0xFF0E0F14), onToggle, Modifier.offset(344.dp, y + 16.dp))
+    ChannelButton(letter, on, color, if (letter == "B") Color.White else C.Bg2, onToggle, Modifier.offset(344.dp, y + 16.dp))
 }
 
 @Composable
@@ -743,7 +743,7 @@ private fun SideBtn(active: Boolean, onClick: () -> Unit, content: @Composable (
     Box(
         Modifier.size(46.dp, 46.dp)
             .clip(RoundedCornerShape(topStart = 21.dp, bottomStart = 21.dp))
-            .background(if (active) Color(0xFF1E2740) else Color(0xDB1E212D))
+            .background(if (active) C.SideActive else C.Card)
             .border(1.dp, if (active) C.Accent else C.Line, RoundedCornerShape(topStart = 21.dp, bottomStart = 21.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -894,7 +894,7 @@ private fun UiStyleSheet(selected: Int, onSelect: (Int) -> Unit, onClose: () -> 
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp)).background(Color(0xE612141C))
+                .clip(RoundedCornerShape(24.dp)).background(C.Card)
                 .border(1.dp, C.Line, RoundedCornerShape(24.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -905,7 +905,7 @@ private fun UiStyleSheet(selected: Int, onSelect: (Int) -> Unit, onClose: () -> 
             ).forEach { (id, entry) ->
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .background(if (selected == id) Color(0xFF1E2740) else Color(0xFF0E0F14))
+                        .background(if (selected == id) C.SideActive else C.Bg2)
                         .border(2.dp, if (selected == id) C.Orange else C.Line, RoundedCornerShape(16.dp))
                         .clickable { onSelect(id) }.padding(14.dp),
                 ) {
@@ -1033,7 +1033,7 @@ private fun ConfigInput(label: String, value: String, password: Boolean = false,
                 color = C.Text, fontSize = androidx.compose.ui.unit.TextUnit(12.5f, androidx.compose.ui.unit.TextUnitType.Sp),
             ),
             modifier = Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(9.dp))
-                .background(Color(0xFF0E0F14)).border(1.dp, C.Line, RoundedCornerShape(9.dp))
+                .background(C.Bg2).border(1.dp, C.Line, RoundedCornerShape(9.dp))
                 .padding(horizontal = 9.dp, vertical = 10.dp),
         )
     }
@@ -1057,7 +1057,7 @@ private fun ScrollSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) {
             for (m in ScrollMode.values()) {
                 val sel = s.mode == m
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x0DFFFFFF))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.LineSoft)
                         .border(2.dp, if (sel) C.Orange else C.Line, RoundedCornerShape(14.dp))
                         .clickable { vm.setMode(m) }.padding(horizontal = 14.dp, vertical = 9.dp),
                 ) {
@@ -1091,7 +1091,7 @@ private fun EffectsSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit) 
             LazyColumn(Modifier.weight(1f)) {
                 items(effects) { name ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x12FFFFFF))
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.LineSoft)
                             .clickable { vm.triggerEffectByName(name) }.padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1203,14 +1203,14 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
 private fun CandidateEditor(candidate: FirmwareCandidate,onChange:(FirmwareCandidate)->Unit,onRemove:()->Unit) {
     var expanded by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x12FFFFFF))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.LineSoft)
             .border(1.dp,C.Line,RoundedCornerShape(14.dp)).padding(9.dp),
         verticalArrangement=Arrangement.spacedBy(6.dp),
     ) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             T("Candidate",12f,C.Orange,FontWeight.SemiBold)
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFF202330)).clickable{expanded=true}.padding(horizontal=12.dp,vertical=7.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(9.dp)).background(C.CardAlt).clickable{expanded=true}.padding(horizontal=12.dp,vertical=7.dp)) {
                     T(candidate.type,11f,weight=FontWeight.SemiBold)
                 }
                 androidx.compose.material3.DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
