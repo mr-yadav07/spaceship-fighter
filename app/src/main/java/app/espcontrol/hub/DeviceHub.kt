@@ -238,7 +238,7 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
                             }
                         }
                         lock.withLock {
-                            if(!ok) l.lastError="BLE write failed · check connection and retry"
+                            if(!ok) l.lastError="Command write failed · check connection and retry"
                             else l.lastError=null
                             publish()
                         }
@@ -310,10 +310,6 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
                 if(l.state!=LinkState.ONLINE) return@forEach
                 val valid=values.filter { v -> l.caps?.rgb?.any { it.id==v.id } == true }
                 if(valid.isEmpty()) return@forEach
-                valid.forEach { v ->
-                    val old=l.rgb[v.id] ?: RgbState()
-                    l.rgb[v.id]=old.copy(r=v.r,g=v.g,b=v.b,brightness=v.brightness,on=v.on)
-                }
                 val payload=ProtocolV2.rgbTransitions(valid.map {
                     ProtocolV2.RgbTransitionCommand(it.id,it.r,it.g,it.b,it.brightness,it.on)
                 })
@@ -330,7 +326,7 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
             val l=links[id.lowercase()] ?: return@withLock
             val old=l.rgb[out] ?: RgbState()
             val next=change(old)
-            l.rgb[out]=next
+            if(l.state!=LinkState.ONLINE || l.caps?.rgb?.none { it.id==out } != false) return@withLock
             val p=ProtocolV2.rgbTransitions(listOf(ProtocolV2.RgbTransitionCommand(out,next.r,next.g,next.b,next.brightness,next.on)))
             queue(l,"rgb-batch",byteArrayOf(ProtocolV2.RGB_TRANSITION.toByte())+p)
             publish()
@@ -339,7 +335,7 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
     fun setOnOff(id:String,out:Int,on:Boolean) { scope.launch {
         lock.withLock {
             val l=links[id.lowercase()] ?: return@withLock
-            l.switches[out]=on
+            if(l.state!=LinkState.ONLINE || l.caps?.onoff?.none { it.id==out } != false) return@withLock
             queue(l,"switch:$out",byteArrayOf(ProtocolV2.SWITCH_SET.toByte())+ProtocolV2.switches(listOf(out to on)))
             publish()
         }
@@ -356,6 +352,7 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
     fun triggerEffect(id:String,out:Int,effectId:Int,start:Boolean) { scope.launch {
         lock.withLock {
             val l=links[id.lowercase()] ?: return@withLock
+            if(l.state!=LinkState.ONLINE || l.caps?.rgb?.none { it.id==out } != false) return@withLock
             val selected=if(start) effectId else 0
             queue(l,"effect:$out",byteArrayOf(ProtocolV2.EFFECT_SET.toByte())+ProtocolV2.effects(listOf(ProtocolV2.EffectCommand(out,selected,128))))
         }
