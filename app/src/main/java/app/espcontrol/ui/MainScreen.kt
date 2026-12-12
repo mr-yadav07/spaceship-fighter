@@ -364,7 +364,14 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
         }
         Crossfade(targetState = page, animationSpec = tween(240), label = "water-app-pages", modifier = Modifier.weight(1f)) { active ->
             when (active) {
-                0 -> WaterDashboard(water, connected || demo, demo, onStart = { if (!demo) vm.setMotor(true) }, onStop = { if (!demo) vm.setMotor(false) }, onRefresh = { if (!demo) vm.refreshWaterLevel() })
+                0 -> WaterDashboard(
+                    water, connected || demo, demo,
+                    onStart = { if (!demo) vm.setMotor(true) },
+                    onStop = { if (!demo) vm.setMotor(false) },
+                    onRefresh = { if (!demo) vm.refreshWaterLevel() },
+                    selectedName = selected?.name,
+                    onOpenDevices = { page = 1 },
+                )
                 1 -> WaterDevicesPage(mqttDevices, s.waterLevelDeviceId, vm)
                 2 -> WaterSettingsPage(
                     demo = demo, onDemo = { demo = it },
@@ -433,13 +440,25 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
 private fun WaterDashboard(
     water: app.espcontrol.core.WaterLevelState?, connected: Boolean, demo: Boolean,
     onStart: () -> Unit, onStop: () -> Unit, onRefresh: () -> Unit,
+    selectedName: String? = null, onOpenDevices: () -> Unit = {},
 ) {
     val level = (water?.levelPercent ?: 0).coerceIn(0, 100)
+    val animatedLevel by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = level.toFloat(), animationSpec = tween(850), label = "tank-level"
+    )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                AquaText("WATER OVERVIEW", 17f, Color(0xFFE4F8FF), FontWeight.Bold)
+                AquaText("Live tank and motor telemetry", 10f, Color(0xFF7899A9))
+            }
+            AquaText(if (demo) "DEMO MODE" else if (connected) "LIVE" else "OFFLINE", 9f,
+                if (connected) Color(0xFF4BE0B2) else Color(0xFFFFC36B), FontWeight.Bold)
+        }
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF123E55), Color(0xFF0B2637), Color(0xFF102C3A))))
@@ -453,8 +472,8 @@ private fun WaterDashboard(
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 if (water != null) Box(
-                    Modifier.fillMaxWidth().fillMaxHeight(level / 100f)
-                        .background(Brush.verticalGradient(listOf(Color(0xFF78E8FF), Color(0xFF0879B9)))),
+                    Modifier.fillMaxWidth().fillMaxHeight((animatedLevel / 100f).coerceIn(0f, 1f))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF9AF3FF), Color(0xFF0879B9)))),
                 )
                 AquaText("$level%", 23f, Color.White, FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
             }
@@ -476,10 +495,22 @@ private fun WaterDashboard(
             WaterMetric("MOTOR RUNTIME", water?.let { formatDuration(it.motorRuntimeSeconds) } ?: "—", Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WaterActionButton("START MOTOR", connected && water != null && !water.motorOn, onStart, primary = true, modifier = Modifier.weight(1f))
-            WaterActionButton("STOP MOTOR", connected && water != null && water.motorOn, onStop, modifier = Modifier.weight(1f))
+            WaterActionButton("START MOTOR", connected && water?.motorOn != true, onStart, primary = true, modifier = Modifier.weight(1f))
+            WaterActionButton("STOP MOTOR", connected && water?.motorOn == true, onStop, modifier = Modifier.weight(1f))
         }
         WaterActionButton("REFRESH TELEMETRY", connected && !demo, onRefresh, modifier = Modifier.fillMaxWidth())
+        if (!connected && !demo) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF102936)).border(1.dp, Color(0xFF234656), RoundedCornerShape(18.dp))
+                .clickable(onClick = onOpenDevices).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AquaText("NO CONTROLLER CONNECTED", 11f, Color(0xFFFFC36B), FontWeight.Bold)
+                AquaText("Select and connect an MQTT controller to receive live water data.", 11f, Color(0xFF91ADBA))
+                AquaText("OPEN DEVICES  ›", 10f, Color(0xFF63D8F5), FontWeight.Bold)
+            }
+        } else if (selectedName != null && !demo) {
+            AquaText("CONTROLLER  ·  " + selectedName, 10f, Color(0xFF7899A9), FontWeight.SemiBold)
+        }
         AquaText(if (demo) "Demo telemetry is simulated locally; no motor command is sent." else "Live readings and motor commands use the selected MQTT controller.", 10f, Color(0xFF7899A9))
     }
 }
