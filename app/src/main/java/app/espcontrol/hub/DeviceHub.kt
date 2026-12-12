@@ -53,7 +53,7 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
     private val eventFlow = MutableSharedFlow<String>(extraBufferCapacity=16,onBufferOverflow=BufferOverflow.DROP_OLDEST)
     val events: SharedFlow<String> = eventFlow.asSharedFlow()
     private var started=false
-    private val savedPairs by lazy { store.load().associateBy { it.id.lowercase() } }
+    private fun savedPairs() = store.load().associateBy { it.id.lowercase() }
 
     private data class Link(
         val id:String, var address:String, var name:String, var state:LinkState=LinkState.OFFLINE,
@@ -150,7 +150,7 @@ class DeviceHub(ctx: Context, private val store: DeviceStore) {
         val l=links[id] ?: Link(id,a.address,a.name).also { links[id]=it }
         l.name=a.name
         l.localMqttRoute=false; l.mqttRoute=false
-        savedPairs[id]?.let { saved -> l.name=saved.name.ifBlank { l.name }; l.paired=true }
+        savedPairs()[id]?.let { saved -> l.name=saved.name.ifBlank { l.name }; l.paired=true }
         byAddress[a.address]=id
         publish()
     }
