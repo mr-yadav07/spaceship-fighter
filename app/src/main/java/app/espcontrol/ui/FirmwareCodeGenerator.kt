@@ -17,6 +17,9 @@ data class FirmwareCloudConfig(
 )
 
 object FirmwareCodeGenerator {
+    // Recommended output-capable GPIOs for the classic ESP32 Dev Module.
+    // Excludes flash pins, input-only pins, UART pins and boot-strapping pins.
+    private val allowedOutputGpios = setOf(4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33)
     private val presetEffects = listOf(1 to "Rainbow", 2 to "Pulse", 3 to "Color Cycle", 4 to "Chase")
 
     fun generate(
@@ -30,10 +33,10 @@ object FirmwareCodeGenerator {
             candidates.all {
                 val id = it.id.toIntOrNull()
                 val pin = it.gpio.toIntOrNull()
-                id != null && id in 0..255 && pin != null && pin in 0..39 &&
+                id != null && id in 0..255 && pin != null && pin in allowedOutputGpios &&
                     (it.type == "SWITCH" || (it.type == "RGB" && it.leds.toIntOrNull()?.let { n -> n in 1..65535 } == true))
             } && candidates.map { it.type to it.id }.distinct().size == candidates.size
-        require(valid) { "Use 1–12 candidates, unique IDs per type and GPIO pins (0–39), and RGB LED counts from 1–65535." }
+        require(valid) { "Use 1–12 candidates, unique IDs and GPIO pins from the supported ESP32 output list, and RGB LED counts from 1–65535." }
         val safeName = deviceName.filter { it.isLetterOrDigit() || it == '_' || it == '-' || it == ' ' }
             .take(32).ifBlank { "ESP32" }
         val rows = candidates.joinToString(",\n") { candidate ->
@@ -50,6 +53,9 @@ object FirmwareCodeGenerator {
         require(cloud.host.isBlank() || (cloudPort != null && cloudPort in 1..65535)) { "MQTT TLS port must be 1–65535." }
         val cloudEnabled = cloud.host.isNotBlank()
         val localEnabled = cloud.wifiSsid.isNotBlank()
+        require(!cloudEnabled || (!cloud.host.contains("://") && !cloud.host.contains("/") && !cloud.host.any { it.isWhitespace() })) {
+            "Enter only the server hostname or IP address, without a scheme or path."
+        }
         if (cloudEnabled || localEnabled) require(cloud.ownerKey.isNotBlank() && cloud.wifiSsid.isNotBlank()) {
             "Enter ESP32 Wi-Fi SSID and Owner Key. VPS fallback also needs hostname and TLS port."
         }
