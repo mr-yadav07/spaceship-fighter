@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val lightTheme = vm.lightTheme.collectAsState().value
+            val themeId = vm.themeId.collectAsState().value
             val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
                 (application as EspApp).hub.onPermissionsChanged()
             }
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                 }
                 launcher.launch(perms)
             }
-            EspTheme(lightTheme) { MainScreen(vm) }
+            EspTheme(themeId) { MainScreen(vm) }
         }
     }
 }
