@@ -437,6 +437,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         val host = c.host.trim()
         val key = c.ownerKey.trim()
         val allBlank = host.isBlank() && key.isBlank()
+        val previousOwnerKey = cloudPrefs.getString("cloud_owner_key", "").orEmpty()
         val port = c.port.toIntOrNull() ?: return false
         if (port !in 1..65535) return false
         if (!allBlank && (host.isBlank() || key.isBlank())) return false
@@ -450,7 +451,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
             .remove("cloud_ca_certificate")
             .apply()
         msg(if (allBlank) "Cloud broker configuration cleared" else "Cloud configuration saved")
-        hub.reconnectCloud()
+        hub.reconnectCloud(resetLocalConnections = previousOwnerKey != key)
         return true
     }
 
