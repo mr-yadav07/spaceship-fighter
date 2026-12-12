@@ -61,11 +61,12 @@ import app.espcontrol.core.LinkState
 import app.espcontrol.core.RouteKind
 
 private enum class Panel { NONE, SETTINGS, SCAN, RGB, SWITCH, MENU }
-private enum class Sheet { NONE, UI, UI_SETTINGS, FIRMWARE, DEVICES, SCROLL, CONNECTION, EFFECTS }
+private enum class Sheet { NONE, UI, UI_SETTINGS, THEME, FIRMWARE, DEVICES, SCROLL, CONNECTION, EFFECTS }
 
 @Composable
 fun MainScreen(vm: ControlViewModel) {
     val s by vm.ui.collectAsState()
+    val lightTheme by vm.lightTheme.collectAsState()
     var panel by remember { mutableStateOf(Panel.NONE) }
     var sheet by remember { mutableStateOf(Sheet.NONE) }
     var settingsSheet by remember { mutableStateOf(Sheet.NONE) }
@@ -220,7 +221,12 @@ fun MainScreen(vm: ControlViewModel) {
         AnimatedVisibility(sheet != Sheet.NONE, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             when (sheet) {
                 Sheet.UI -> UiStyleSheet(revolverUi, { revolverUi = it; closeSheet() }, closeSheet)
-                Sheet.UI_SETTINGS -> UiSettingsSheet(onUiStyle = { sheet = Sheet.UI })
+                Sheet.UI_SETTINGS -> UiSettingsSheet(
+                    lightTheme = lightTheme,
+                    onUiStyle = { sheet = Sheet.UI },
+                    onTheme = { sheet = Sheet.THEME },
+                )
+                Sheet.THEME -> ThemeSheet(lightTheme = lightTheme, onSelect = { vm.setLightTheme(it); closeSheet() })
                 Sheet.DEVICES -> DevicesSheet(s, vm, closeSheet)
                 Sheet.CONNECTION -> ConnectionSheet(vm, closeSheet)
                 Sheet.SCROLL -> ScrollSheet(s, vm, closeSheet)
@@ -495,8 +501,8 @@ private fun WaterDashboard(
             WaterMetric("MOTOR RUNTIME", water?.let { formatDuration(it.motorRuntimeSeconds) } ?: "—", Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WaterActionButton("START MOTOR", connected && water?.motorOn != true, onStart, primary = true, modifier = Modifier.weight(1f))
-            WaterActionButton("STOP MOTOR", connected && water?.motorOn == true, onStop, modifier = Modifier.weight(1f))
+            WaterActionButton("START MOTOR", connected && water != null && !water.motorOn, onStart, primary = true, modifier = Modifier.weight(1f))
+            WaterActionButton("STOP MOTOR", connected && water != null && water.motorOn, onStop, modifier = Modifier.weight(1f))
         }
         WaterActionButton("REFRESH TELEMETRY", connected && !demo, onRefresh, modifier = Modifier.fillMaxWidth())
         if (!connected && !demo) {
@@ -696,7 +702,7 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
                     "RGB" -> {
                         T(state.selRgb.size.toString() + " selected · " + state.rgbItems.count { it.on } + " on", 12f, C.Text)
                         PillButton("Open RGB controls", 190.dp, { onOpenPanel(Panel.RGB) }, primary = true)
-                        PillButton("UI Settings", 150.dp, { onOpenSheet(Sheet.UI_SETTINGS) }, primary = true)
+                        PillButton("Firmware configuration", 210.dp, { onOpenSheet(Sheet.FIRMWARE) }, primary = true)
                         PillButton("Effects catalogue", 190.dp, { onOpenSheet(Sheet.EFFECTS) })
                     }
                     "Switches" -> {
@@ -817,6 +823,7 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
         "Devices" to Sheet.DEVICES,
         "Effects catalogue" to Sheet.EFFECTS,
         "UI Settings" to Sheet.UI_SETTINGS,
+        "Firmware configuration" to Sheet.FIRMWARE,
         "Hotspot / internet connection" to Sheet.CONNECTION,
         "Scroll" to Sheet.SCROLL,
     )
@@ -834,7 +841,7 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
 }
 
 @Composable
-private fun UiSettingsSheet(onUiStyle: () -> Unit) {
+private fun UiSettingsSheet(lightTheme: Boolean, onUiStyle: () -> Unit, onTheme: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
@@ -853,13 +860,41 @@ private fun UiSettingsSheet(onUiStyle: () -> Unit) {
                 }
                 T("›", 18f, C.Muted)
             }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x12FFFFFF)).padding(14.dp),
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x12FFFFFF))
+                .clickable(onClick = onTheme).padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     T("Theme", 13f, weight = FontWeight.Medium)
-                    T("Current app theme: Dark", 10.5f, C.Muted)
+                    T("Choose the app colour theme.", 10.5f, C.Muted)
                 }
-                T("DARK", 10f, C.Orange, FontWeight.Bold)
+                T(if (lightTheme) "LIGHT" else "DARK", 10f, C.Orange, FontWeight.Bold)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun ThemeSheet(lightTheme: Boolean, onSelect: (Boolean) -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 58.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(22.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            T("Choose theme", 17f, weight = FontWeight.SemiBold)
+            listOf(false to "Dark", true to "Light").forEach { (light, label) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .background(if (lightTheme == light) C.Accent.copy(alpha = 0.16f) else C.Track)
+                        .border(1.dp, if (lightTheme == light) C.Accent else C.Line, RoundedCornerShape(12.dp))
+                        .clickable { onSelect(light) }.padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    T(label, 13f, weight = FontWeight.Medium)
+                    T(if (lightTheme == light) "SELECTED" else "SELECT", 10f, C.Accent, FontWeight.Bold)
+                }
             }
         }
     }
