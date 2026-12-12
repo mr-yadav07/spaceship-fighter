@@ -394,7 +394,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         if (device?.state != LinkState.ONLINE) { msg("Water controller is disconnected"); return }
         if (state.waterLevel == null) { msg("Waiting for valid water-level telemetry; motor command blocked"); return }
         hub.setMotor(id,on)
-        msg("Motor command sent · waiting for ESP32 status")
+        msg("Motor request queued · waiting for ESP32 telemetry")
     }
 
     fun refreshWaterLevel() {
