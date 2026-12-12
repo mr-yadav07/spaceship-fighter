@@ -377,7 +377,7 @@ private fun WaterLevelApp(s: UiState, vm: ControlViewModel, onExit: () -> Unit) 
                     message = saveMessage,
                     onSave = {
                         val ok = vm.saveCloudConfig(ControlViewModel.CloudConfig(cloudHost, cloudPort, ownerKey))
-                        saveMessage = if (ok) "Connection settings saved" else "Check MQTT port and Owner Key"
+                        saveMessage = if (ok) "Connection settings saved" else "Check TLS port and Owner key"
                     },
                     onBrokerStart = { vm.startLocalBroker() }, onBrokerStop = { vm.stopLocalBroker() },
                     brokerRunning = vm.localBrokerRunning.collectAsState().value,
@@ -668,7 +668,7 @@ private fun InfoDetailPanel(topic: String, state: UiState, connected: Int, onBac
                     "RGB" -> {
                         T(state.selRgb.size.toString() + " selected · " + state.rgbItems.count { it.on } + " on", 12f, C.Text)
                         PillButton("Open RGB controls", 190.dp, { onOpenPanel(Panel.RGB) }, primary = true)
-                        PillButton("Firmware / GPIO setup", 210.dp, { onOpenSheet(Sheet.FIRMWARE) })
+                        PillButton("UI Settings", 150.dp, { onOpenSheet(Sheet.UI_SETTINGS) }, primary = true)
                         PillButton("Effects catalogue", 190.dp, { onOpenSheet(Sheet.EFFECTS) })
                     }
                     "Switches" -> {
@@ -748,7 +748,7 @@ private fun MenuPanel(onClose: () -> Unit, onOpen: (Sheet) -> Unit) {
     val entries = listOf(
         "Connections" to Sheet.DEVICES,
         "UI Settings" to Sheet.UI_SETTINGS,
-        "Connection configuration" to Sheet.CONNECTION,
+        "Hotspot / internet connection" to Sheet.CONNECTION,
         "Effects catalogue" to Sheet.EFFECTS,
     )
     Box(Modifier.fillMaxSize()) {
@@ -788,7 +788,7 @@ private fun SettingsRevolver(vm: ControlViewModel, s: UiState, ui: Int, controll
         "Devices" to Sheet.DEVICES,
         "Effects catalogue" to Sheet.EFFECTS,
         "UI Settings" to Sheet.UI_SETTINGS,
-        "Connection config" to Sheet.CONNECTION,
+        "Hotspot / internet connection" to Sheet.CONNECTION,
         "Scroll" to Sheet.SCROLL,
     )
     val visibleItems = items.map { (name, _) -> RevItem(name, sel = false, on = false, dot = null) } +
@@ -935,7 +935,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
             ConfigInput("Events characteristic UUID", events) { events = it }
             ConfigInput("Advertised name prefix", prefix) { prefix = it }
             T("Internet connection", 13f, C.Orange, weight = FontWeight.SemiBold)
-            T("The app connects to your VPS using these settings. Enter the same Owner Key in the ESP32 firmware generator. For local hotspot MQTT, the app also uses this key to authenticate ESP32 devices.", 11.5f, C.Muted)
+            T("The app uses these settings for its internet connection. Enter the same Owner key in the ESP32 firmware configuration. Hotspot connection also uses this key to authenticate ESP32 devices.", 11.5f, C.Muted)
             ConfigInput("Server address", cloudHost) { cloudHost = it }
             ConfigInput("TLS port", cloudPort) { cloudPort = it }
             ConfigInput("Owner key", cloudOwnerKey) { cloudOwnerKey = it }
@@ -950,7 +950,7 @@ private fun ConnectionSheet(vm: ControlViewModel, onClose: () -> Unit) {
                     val cloudOk = vm.saveCloudConfig(ControlViewModel.CloudConfig(
                         cloudHost, cloudPort, cloudOwnerKey
                     ))
-                    error = if (bleOk && cloudOk) "" else "Enter an Owner Key; add a VPS hostname to enable the app's cloud connection."
+                    error = if (bleOk && cloudOk) "" else "Enter an Owner key and server address to enable the internet connection."
                 }, primary = true)
             }
         }
@@ -1066,11 +1066,11 @@ private fun FirmwareSheet(s: UiState, vm: ControlViewModel, onClose: () -> Unit)
                 .padding(12.dp).verticalScroll(rememberScrollState()).padding(bottom = 56.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            T("Firmware generator",17f,weight=FontWeight.SemiBold)
+            T("Firmware configuration",17f,weight=FontWeight.SemiBold)
             T("Create candidates one by one. Choose RGB or Switch, assign its GPIO, and set LED count for RGB candidates.",11.5f,C.Muted)
             ConfigInput("ESP32 display name",deviceName){deviceName=it; generated=""}
             T("ESP32 network configuration",12f,C.Orange,FontWeight.SemiBold)
-            T("These settings are embedded in this ESP32 firmware only. Enter the VPS hostname and TLS port, phone-hotspot Wi-Fi credentials, and the Owner Key shared with the app.",10.5f,C.Muted)
+            T("These settings are embedded in this ESP32 firmware only. Enter the server address and TLS port, hotspot Wi-Fi credentials, and the Owner key shared with the app.",10.5f,C.Muted)
             ConfigInput("Server address", cloudHost) { cloudHost = it; generated = "" }
             ConfigInput("TLS port", cloudPort) { cloudPort = it; generated = "" }
             ConfigInput("ESP32 Wi-Fi SSID", wifiSsid) { wifiSsid = it; generated = "" }
