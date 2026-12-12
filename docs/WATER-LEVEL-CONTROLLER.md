@@ -23,7 +23,7 @@ The Android app only sends a manual motor request and displays telemetry reporte
 |---|---|
 | `ProtocolV2.kt` | Binary frame IDs, motor command encoding, telemetry parsing |
 | `Models.kt` | Immutable `WaterLevelState` exposed on `DeviceInfo` |
-| `DeviceHub.kt` | Route motor command through the connected device's active BLE/MQTT transport; accept telemetry |
+| `DeviceHub.kt` | Route motor command through the selected MQTT connection; accept telemetry |
 | `ControlViewModel.kt` | Persist the selected water-controller device and expose discovery/connection/control actions |
 | `MainScreen.kt` | Page 2 tank display, motor status, controls and time values |
 | `MqttTransport.kt` / `LocalMqttBroker.kt` | Carry the unchanged binary Protocol V2 frames for Aqua Control |
