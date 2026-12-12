@@ -180,7 +180,7 @@ fun Revolver(
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.offset(g.panLeft.dp, g.panTop.dp).size(g.panWidth.dp, g.panHeight.dp)
-                .clip(CircleShape).background(Color(0x8C12141C))
+                .clip(CircleShape).background(C.Glass)
                             .pointerInput(ui, finite) {
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
@@ -265,7 +265,7 @@ fun Revolver(
                     Box(
                         Modifier.size(g.circle.dp).clip(CircleShape).background(if (item.on) C.Green else C.Track),
                         contentAlignment = Alignment.Center,
-                    ) { T(if (item.on) "ON" else "OFF", 11f, if (item.on) Color(0xFF0E0F14) else C.Muted, FontWeight.SemiBold) }
+                    ) { T(if (item.on) "ON" else "OFF", 11f, if (item.on) C.OnAccent else C.Muted, FontWeight.SemiBold) }
                 }
             }
         }
