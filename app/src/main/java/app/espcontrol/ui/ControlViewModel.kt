@@ -61,6 +61,11 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
     fun stopLocalBroker() = hub.stopLocalBroker()
     private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
     private val cloudPrefs = app.getSharedPreferences("transport_config", Context.MODE_PRIVATE)
+    val lightTheme = MutableStateFlow(prefs.getBoolean("light_theme", false))
+    fun setLightTheme(enabled: Boolean) {
+        prefs.edit().putBoolean("light_theme", enabled).apply()
+        lightTheme.value = enabled
+    }
 
     private data class Local(
         val selRgb: Set<String> = emptySet(), val selSw: Set<String> = emptySet(),
@@ -133,9 +138,10 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        val waterDevice = devs.firstOrNull { it.id == l.selectedWaterDeviceId && RouteKind.MQTT in it.availableRoutes }
-            ?: devs.firstOrNull { RouteKind.MQTT in it.availableRoutes && it.state == LinkState.ONLINE }
-            ?: devs.firstOrNull { RouteKind.MQTT in it.availableRoutes }
+        // Keep the user's explicit controller selection; never silently switch devices.
+        val waterDevice = devs.firstOrNull {
+            it.id == l.selectedWaterDeviceId && RouteKind.MQTT in it.availableRoutes
+        }
         return UiState(
             devices = devs, rgbItems = rgb, swItems = sw,
             selRgb = l.selRgb.filter { k -> rgb.any { it.key == k } }.toSet(),
@@ -381,6 +387,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         if (id == null) { msg("Select an MQTT water-level controller"); return }
         val device = state.devices.firstOrNull { it.id == id }
         if (device?.state != LinkState.ONLINE) { msg("Water controller is disconnected"); return }
+        if (state.waterLevel == null) { msg("Waiting for valid water-level telemetry; motor command blocked"); return }
         hub.setMotor(id,on)
         msg("Motor command sent · waiting for ESP32 status")
     }
@@ -392,7 +399,13 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
 
     fun connect(id: String) = hub.connect(id)
     fun disconnect(id: String) = hub.disconnect(id)
-    fun forget(id: String) = hub.forget(id)
+    fun forget(id: String) {
+        if (local.value.selectedWaterDeviceId == id) {
+            prefs.edit().remove("water_device_id").apply()
+            local.update { it.copy(selectedWaterDeviceId = null) }
+        }
+        hub.forget(id)
+    }
     fun rescan() { hub.rescan(); msg("Searching for BLE devices…") }
     fun stopScan() { hub.stopScan(); msg("BLE scan stopped") }
 
@@ -405,14 +418,17 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         cloudPrefs.getString("cloud_owner_key", "").orEmpty(),
     )
     fun saveCloudConfig(c: CloudConfig): Boolean {
-        val allBlank = c.host.isBlank() && c.ownerKey.isBlank()
+        val host = c.host.trim()
+        val key = c.ownerKey.trim()
+        val allBlank = host.isBlank() && key.isBlank()
         val port = c.port.toIntOrNull() ?: return false
         if (port !in 1..65535) return false
-        if (!allBlank && c.ownerKey.isBlank()) return false
+        if (!allBlank && (host.isBlank() || key.isBlank())) return false
+        if (host.contains("://") || host.any { it.isWhitespace() } || host.contains("/") || host.contains(":")) return false
         cloudPrefs.edit()
-            .putString("cloud_host", c.host.trim())
+            .putString("cloud_host", host)
             .putString("cloud_port", port.toString())
-            .putString("cloud_owner_key", c.ownerKey.trim())
+            .putString("cloud_owner_key", key)
             .remove("cloud_user_id")
             .remove("cloud_device_id")
             .remove("cloud_ca_certificate")
